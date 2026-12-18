@@ -19,13 +19,14 @@
 
 ## 2. 运行与编译环境
 
-- 最低 SDK：23（Android 6.0）
+- 最低 SDK：21（Android 5.0）
 - 目标 SDK：29（Android 10）
 - 当前测试设备：MIUI V12 / Android 10 模拟器 `emulator-5554`
 - 当前物理分辨率：`1080×2340`，density `440`
 - 已额外验证小分辨率：`720×1520`，density `320`
 - 语言：Java，无第三方依赖
 - 界面：纯代码构建布局，自绘 Canvas 控件
+- 渲染：关闭硬件加速（`android:hardwareAccelerated="false"`），降低图形内存占用
 - 权限：依赖 `su` Root 权限；需要在 APatch / FolkPatch 中为 `com.bo.userpicker` 授予 Root
 - APatch 配置文件：`/data/adb/ap/package_config`
 
@@ -331,10 +332,11 @@ FrameLayout rootFrame
 ## 8. Manifest 关键配置
 
 ```xml
-<uses-sdk android:minSdkVersion="23" android:targetSdkVersion="29" />
+<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="29" />
 
 <application
     android:allowBackup="false"
+    android:hardwareAccelerated="false"
     android:label="@string/app_name"
     android:theme="@android:style/Theme.DeviceDefault.Dialog">
     <activity
@@ -354,6 +356,8 @@ FrameLayout rootFrame
 - 已移除 `android:noHistory="true"`，否则最小化到后台时 Activity 会被销毁，无法保留选中状态和菜单。
 - 当前仍保留 `android:excludeFromRecents="true"`，最小化后通过桌面图标恢复。
 - `launchMode="singleTop"` 配合 `moveTaskToBack` 保留原实例。
+- `minSdkVersion="21"` 支持 Android 5.0 及以上；代码仅使用 API 21 及以下接口。
+- `android:hardwareAccelerated="false"` 使用软件绘制，模拟器实测 PSS 从约 65 MB 降至约 38.5 MB。
 
 ## 9. 设计决策记录
 
@@ -365,6 +369,8 @@ FrameLayout rootFrame
 6. **角标直点与长按菜单并存**：角标负责一键启动，长按菜单保留启动/停止 4 个完整操作；点击角标不改变选中状态。
 7. **底部按钮统一使用 Canvas 自绘**：退出/最小化/刷新保持统一视觉，刷新按钮只在刷新时有动画。
 8. **所有界面尺寸按内容与屏幕自适应**：标题字号、图例字号、网格列宽/行高、角标热区均随屏幕宽度、密度和用户数量计算。
+9. **关闭硬件加速以降低内存**：自绘界面较简单，软件绘制足以满足交互与短动画；同时避免 EGL/GL 图形缓冲区开销。模拟器 Android 10 实测 PSS 约 38.5 MB（优化前约 65 MB）。
+10. **最低支持 Android 5.0**：不引入 AndroidX 和第三方库，保持 APK 极小的同时将 `minSdkVersion` 降至 21，并使用 API 21 作为 D8 `--min-api`。
 
 ## 10. 当前验证情况
 
@@ -388,8 +394,11 @@ FrameLayout rootFrame
 - 退出后任务栈无 `PickerActivity`，`com.bo.userpicker` 进程不存在。
 - 启用/停用/全停命令、长按菜单启动/停止微信/京东校验正常。
 - 当前所有多开用户为停止状态。
+- `minSdkVersion=21` 构建通过，APK 标识最低支持 Android 5.0。
+- 关闭硬件加速后 PSS 约 38.5 MB（原约 65 MB），界面与核心交互正常。
 
 尚未完整验证：
 
+- Android 5.0 / 5.1 真机或模拟器上的 Root 命令兼容性（`am start-user` / `am stop-user`、`dumpsys user` / `dumpsys package` 输出格式）。
 - 非 0 用户处于 `RUNNING_UNLOCKED` 绿色状态时，在界面中点击角标/菜单成功启动应用并切到目标用户应用的完整链路（模拟器上多开用户启用后通常为 `RUNNING_LOCKED`；启动命令逻辑本身已复用并单独测试）。
 - 小米 10S 真机上的 MIUI 后台策略、从桌面图标恢复任务、Root 授权和角标点击手感。

@@ -6,7 +6,7 @@ rm -rf obj build gen
 mkdir -p obj build gen
 aapt package -f -m -J gen -M AndroidManifest.xml -S res -I "$AJ" >/dev/null
 javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$AJ" -d obj $(find src gen -name '*.java')
-java -cp /tmp/buildtools/r8.jar com.android.tools.r8.D8 --release --min-api 23 --lib "$AJ" --output build $(find obj -name '*.class')
+java -cp /tmp/buildtools/r8.jar com.android.tools.r8.D8 --release --min-api 21 --lib "$AJ" --output build $(find obj -name '*.class')
 aapt package -f -M AndroidManifest.xml -S res -I "$AJ" -F build/unsigned.apk
 python3 - <<'PY'
 import zipfile
