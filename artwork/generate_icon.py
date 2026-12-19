@@ -2,8 +2,9 @@
 """Generate the UserPicker scheme-5 (glass dual-user) icon.
 
 Outputs:
-  artwork/ic_launcher.svg       - vector master
-  res/mipmap-*/ic_launcher.png  - launcher assets for Android densities
+  artwork/ic_launcher.svg              - vector master
+  artwork/ic_launcher.png              - 1024x1024 preview master
+  res/mipmap-xxxhdpi/ic_launcher.webp  - single 192x192 launcher icon
 """
 import math
 import os
@@ -175,22 +176,15 @@ def main():
     master_png = os.path.join(ROOT, 'artwork', 'ic_launcher.png')
     master.write_to_png(master_png)
 
-    densities = {
-        'mdpi': 48,
-        'hdpi': 72,
-        'xhdpi': 96,
-        'xxhdpi': 144,
-        'xxxhdpi': 192,
-    }
-    im = Image.open(master_png).convert('RGBA')
-    for name, size in densities.items():
-        out_dir = os.path.join(ROOT, 'res', 'mipmap-' + name)
-        os.makedirs(out_dir, exist_ok=True)
-        im.resize((size, size), Image.LANCZOS).save(
-            os.path.join(out_dir, 'ic_launcher.png'), optimize=True)
+    # Keep a single 192x192 WebP icon to minimize the APK size.
+    im = Image.open(master_png).convert('RGBA').resize((192, 192), Image.LANCZOS)
+    out_dir = os.path.join(ROOT, 'res', 'mipmap-xxxhdpi')
+    os.makedirs(out_dir, exist_ok=True)
+    out_path = os.path.join(out_dir, 'ic_launcher.webp')
+    im.save(out_path, 'WEBP', quality=95, method=6)
     print('generated:', svg_path)
     print('generated:', master_png)
-    print('densities:', ', '.join(f'{k}={v}' for k, v in densities.items()))
+    print('generated:', out_path)
 
 
 if __name__ == '__main__':

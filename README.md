@@ -58,10 +58,16 @@ cd /home/user/userpicker
 
 ### 安装
 
-只安装到用户 0：
+只安装到用户 0（不要省略 `--user 0`，否则会安装到所有多开用户）：
 
 ```bash
-adb -s emulator-5554 install -r --user 0 /home/user/userpicker/UserPicker.apk
+adb -s emulator-5554 install --user 0 -r /home/user/userpicker/UserPicker.apk
+```
+
+安装后可用以下命令确认只有用户 0 为 `installed=true`：
+
+```bash
+adb -s emulator-5554 shell 'dumpsys package com.bo.userpicker | grep "User .*installed="'
 ```
 
 启动：
@@ -360,7 +366,7 @@ am force-stop --user <uid> <pkg>
 │   ├── ic_launcher.svg
 │   └── ic_launcher.png
 ├── res/
-│   ├── mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png
+│   ├── mipmap-xxxhdpi/ic_launcher.webp
 │   └── values/strings.xml
 └── src/com/bo/userpicker/
     ├── PickerActivity.java
@@ -387,7 +393,8 @@ am force-stop --user <uid> <pkg>
 | `MenuButton.java` | Canvas 自绘右上角菜单按钮 |
 | `AndroidManifest.xml` | 包名、Activity 配置、主题、图标等 |
 | `build.sh` | 本地 APK 构建脚本 |
-| `artwork/generate_icon.py` | 方案 5“玻璃双人”图标生成脚本，统一输出 SVG 矢量母版与各密度 PNG |
+| `artwork/generate_icon.py` | 方案 5“玻璃双人”图标生成脚本，输出 SVG 矢量母版与单套 192×192 WebP 图标 |
+| `res/mipmap-xxxhdpi/ic_launcher.webp` | 唯一打包进 APK 的 192×192 WebP 应用图标（质量 95） |
 | `artwork/ic_launcher.svg` | 方案 5 图标 SVG 矢量母版 |
 | `artwork/ic_launcher.png` | 1024×1024 图标母版预览图 |
 
@@ -461,14 +468,14 @@ FrameLayout rootFrame
 17. **右下角用户号切换启用/停用**：在 `SquareCheckBox.hitTestBadge()` 中为右下角用户号增加独立命中区域（`BADGE_USER_ID`），与 `京`/`微`/`滴` 角标热区互不重叠；点击后按当前状态复用 `am start-user`（启用）或 `am stop-user -w -f`（停用）流程，并保留当前勾选的多选序号。
 18. **标题显示应用名**：标题行由 `选择要启用或停用的用户` 改为读取 `R.string.app_name`（当前为 `UserPicker`），保持居中与自适应字号。
 19. **左上角配置开关**：标题行左上角增加 `ConfigButton`，默认关闭、`userpicker_settings` 中 `details_config_enabled` 持久化；点击切换启用态并变为青色高亮。启用后点击已解锁用户的 `京`/`微`/`滴` 角标或界面下方用户 0 的 `京`/`微` 按钮，改为通过 `android.settings.APPLICATION_DETAILS_SETTINGS` 打开对应用户的应用详情界面并最小化界面；该功能仅对已解锁用户生效，停止或锁定用户仍只提示 `请先启用该用户` / `请先解锁该用户`，不打开详情也不最小化。
-20. **方案 5“玻璃双人”图标**：采用蓝青渐变背景、前后叠放的双用户玻璃圆盘和黄色对勾徽章；使用 `artwork/generate_icon.py` 以矢量参数绘制并输出 `artwork/ic_launcher.svg` 矢量母版与 1024×1024 母版 PNG，再按 `mdpi 48 / hdpi 72 / xhdpi 96 / xxhdpi 144 / xxxhdpi 192` 导出多密度 `mipmap-*/ic_launcher.png`；柔和阴影用径向透明渐变实现，保持 SVG 可缩放。
+20. **方案 5“玻璃双人”图标**：采用蓝青渐变背景、前后叠放的双用户玻璃圆盘和黄色对勾徽章；使用 `artwork/generate_icon.py` 以矢量参数绘制并输出 `artwork/ic_launcher.svg` 矢量母版与 1024×1024 母版 PNG；APK 内只保留一套 192×192 的 `res/mipmap-xxxhdpi/ic_launcher.webp`（质量 95），由系统按设备密度缩放，避免多密度 PNG 增大安装包；柔和阴影用径向透明渐变实现，保持 SVG 可缩放。
 
 ## 10. 当前验证情况
 
 已验证：
 
 - `1080×2340 / 440dpi` 与 `720×1520 / 320dpi` 下弹窗、网格、按钮、长按菜单、底部按钮行完整显示。
-- 应用图标已替换为方案 5“玻璃双人”：`artwork/ic_launcher.svg` 矢量母版可正常解析，生成 `mdpi 48 / hdpi 72 / xhdpi 96 / xxhdpi 144 / xxxhdpi 192` 五套 PNG；`aapt dump badging` 与 APK 解包确认各密度 `res/mipmap-*-v4/ic_launcher.png` 均为新图标，APK 安装及界面运行正常。
+- 应用图标已替换为方案 5“玻璃双人”：`artwork/ic_launcher.svg` 矢量母版保留；APK 内只保留单套 `res/mipmap-xxxhdpi-v4/ic_launcher.webp`（192×192，约 8.2 KB）；APK 体积由 127,779 字节降至 49,633 字节（约减少 61%）。`adb install --user 0` 后确认仅用户 0 为 `installed=true`，用户 10–49 均为 `installed=false`；清理 `/data/system/theme_magic/customized_icons/com.bo.userpicker.png`、Nova 图标数据库及相关缓存后，MIUI 应用详情页正确显示新图标。
 - 动态生成 40 个多开用户（序号 1–40，对应用户 10–49），最后一行居中。
 - 点击选择、滑动多选、长按不改变选中状态。
 - 角标直接点击启动京东/微信/滴滴的校验分支：
