@@ -52,6 +52,7 @@ public class PickerActivity extends Activity {
     private static final String PREFS_NAME = "userpicker_settings";
     private static final String PREF_LAUNCH_HINT = "hint_launch_app";
     private static final String PREF_MINIMIZE_HINT = "hint_minimize";
+    private static final String PREF_DETAILS_CONFIG = "details_config_enabled";
 
     private final List<SquareCheckBox> boxes = new ArrayList<SquareCheckBox>();
     private final List<Integer> userIds = new ArrayList<Integer>();
@@ -67,6 +68,8 @@ public class PickerActivity extends Activity {
     private TextIconButton wechatUser0Button;
     private TextIconButton jdUser0Button;
     private MenuButton menuButton;
+    private ConfigButton configButton;
+    private boolean detailsConfigEnabled;
     private SharedPreferences settings;
     private boolean launchHintEnabled;
     private boolean minimizeHintEnabled;
@@ -177,6 +180,7 @@ public class PickerActivity extends Activity {
         settings = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         launchHintEnabled = settings.getBoolean(PREF_LAUNCH_HINT, false);
         minimizeHintEnabled = settings.getBoolean(PREF_MINIMIZE_HINT, false);
+        detailsConfigEnabled = settings.getBoolean(PREF_DETAILS_CONFIG, false);
 
         FrameLayout root = new FrameLayout(this);
         GradientDrawable dialogBg = new GradientDrawable();
@@ -205,6 +209,23 @@ public class PickerActivity extends Activity {
                 FrameLayout.LayoutParams.WRAP_CONTENT);
         titleLp.gravity = Gravity.CENTER_VERTICAL;
         titleRow.addView(title, titleLp);
+
+        configButton = new ConfigButton(this);
+        configButton.setActive(detailsConfigEnabled);
+        configButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                detailsConfigEnabled = !detailsConfigEnabled;
+                configButton.setActive(detailsConfigEnabled);
+                settings.edit()
+                        .putBoolean(PREF_DETAILS_CONFIG, detailsConfigEnabled)
+                        .apply();
+            }
+        });
+        FrameLayout.LayoutParams configBtnLp = new FrameLayout.LayoutParams(
+                dp(38), dp(38));
+        configBtnLp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
+        titleRow.addView(configButton, configBtnLp);
 
         menuButton = new MenuButton(this);
         menuButton.setOnClickListener(new View.OnClickListener() {
@@ -1005,6 +1026,9 @@ public class PickerActivity extends Activity {
         if (jdUser0Button != null) {
             jdUser0Button.setEnabled(enabled);
         }
+        if (configButton != null) {
+            configButton.setEnabled(enabled);
+        }
         for (CheckBox cb : boxes) {
             cb.setEnabled(enabled);
         }
@@ -1014,7 +1038,11 @@ public class PickerActivity extends Activity {
         if (closing) {
             return;
         }
-        runAppCommand(0, badgeType, true, false);
+        if (detailsConfigEnabled) {
+            openAppDetailsForUser(0, badgeType);
+        } else {
+            runAppCommand(0, badgeType, true, false);
+        }
         minimizeDialog();
     }
 
@@ -1405,6 +1433,77 @@ public class PickerActivity extends Activity {
         menuPanel = panel;
     }
 
+    private void openAppDetailsForUser(final int uid, final int badgeType) {
+        if (closing) {
+            return;
+        }
+        final String appName;
+        final String pkg;
+        if (badgeType == SquareCheckBox.BADGE_WECHAT) {
+            appName = "微信";
+            pkg = "com.tencent.mm";
+        } else if (badgeType == SquareCheckBox.BADGE_DIDI) {
+            appName = "滴滴";
+            pkg = "com.sdu.didi.psnger";
+        } else {
+            appName = "京东";
+            pkg = "com.jingdong.app.mall";
+        }
+        final String shell = "/system/bin/am start --user " + uid
+                + " -a android.settings.APPLICATION_DETAILS_SETTINGS"
+                + " -d package:" + pkg + " >/dev/null 2>&1";
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final int code;
+                try {
+                    Process p = Runtime.getRuntime().exec(
+                            new String[]{"su", "-c", shell});
+                    BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(p.getInputStream()));
+                    while (reader.readLine() != null) {
+                        // drain
+                    }
+                    reader.close();
+                    BufferedReader err = new BufferedReader(
+                            new InputStreamReader(p.getErrorStream()));
+                    while (err.readLine() != null) {
+                        // drain
+                    }
+                    err.close();
+                    code = p.waitFor();
+                } catch (Exception e) {
+                    Log.e(TAG, "open app details failed", e);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (closing || isFinishing() || isDestroyed()) {
+                                return;
+                            }
+                            Toast.makeText(PickerActivity.this,
+                                    "打不开应用详情，请确认已授予 Root 权限",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    });
+                    return;
+                }
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (closing || isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        if (code != 0) {
+                            Toast.makeText(PickerActivity.this,
+                                    "打开" + appName + "应用详情失败，请检查 Root 授权",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
     private void startAppForUser(final SquareCheckBox box, final boolean wechat) {
         startAppForUser(box, wechat
                 ? SquareCheckBox.BADGE_WECHAT : SquareCheckBox.BADGE_JD,
@@ -1416,11 +1515,20 @@ public class PickerActivity extends Activity {
     }
 
     private void clickBadgeForUser(final SquareCheckBox box, final int badgeType) {
-        startAppForUser(box, badgeType, true, false);
+        boolean openDetails = detailsConfigEnabled
+                && box.getUserState() == SquareCheckBox.STATE_UNLOCKED;
+        startAppForUser(box, badgeType, true, false, openDetails);
     }
 
     private boolean startAppForUser(final SquareCheckBox box, final int badgeType,
             final boolean minimizeAfterLaunch, final boolean manageButtons) {
+        return startAppForUser(box, badgeType, minimizeAfterLaunch,
+                manageButtons, false);
+    }
+
+    private boolean startAppForUser(final SquareCheckBox box, final int badgeType,
+            final boolean minimizeAfterLaunch, final boolean manageButtons,
+            final boolean openDetails) {
         if (closing) {
             return false;
         }
@@ -1451,7 +1559,11 @@ public class PickerActivity extends Activity {
             return false;
         }
         int uid = (Integer) box.getTag();
-        runAppCommand(uid, badgeType, true, manageButtons);
+        if (openDetails) {
+            openAppDetailsForUser(uid, badgeType);
+        } else {
+            runAppCommand(uid, badgeType, true, manageButtons);
+        }
         if (minimizeAfterLaunch) {
             minimizeDialog();
         }

@@ -83,7 +83,7 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
 
 从上到下依次为：
 
-1. **标题行**：显示应用名称 `UserPicker`（与 `@string/app_name` 一致），居中显示，字号按可用宽度自适应；右上角为 38dp Canvas 自绘菜单按钮
+1. **标题行**：显示应用名称 `UserPicker`（与 `@string/app_name` 一致），居中显示，字号按可用宽度自适应；左上角为 38dp Canvas 自绘配置开关按钮（默认关闭，启用后变为青色高亮）；右上角为 38dp Canvas 自绘菜单按钮
 2. **图例**：三项统一为 6 个汉字：
    - `用户尚未启用`
    - `已启用未解锁`
@@ -98,10 +98,11 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
    - 右上角 `微` 表示已安装微信
    - 左下角 `滴` 表示已安装滴滴（`com.sdu.didi.psnger`），点击可启动滴滴
    - 本次会话内成功启动过该用户的京东、微信或滴滴后，对应角标在字外绘制边框并在框内填充红色 `#FF5252`
+   - 左上角配置开关启用后，点击已解锁用户的 `京`/`微`/`滴` 角标改为打开该用户对应应用的应用详情界面并最小化；未启用或未解锁用户不生效，仍按原校验提示
 4. **操作按钮行**：`停用`、`启用`、`全停`，单行等宽排列
 5. **底部图标行**：从左到右为 `退出 X`、`用户0京东 京`、`最小化 —`、`用户0微信 微`、`刷新`
    - 均为 38dp Canvas 自绘按钮，5 个按钮等距排列，最小化按钮保持居中
-   - `微`、`京` 两个用户0启动按钮使用与刷新按钮一致的圆角底色、边框、按下态与禁用态
+   - `微`、`京` 两个用户0启动按钮使用与刷新按钮一致的圆角底色、边框、按下态与禁用态；左上角配置开关使用同样的圆角底色与图标风格，启用后高亮显示
    - 右上角菜单按钮与底部按钮使用同样的圆角底色和图标风格
    - 刷新按钮仅在刷新时旋转
 
@@ -141,7 +142,7 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
 
 已安装应用时，序号格对应角标可作为快捷启动入口：
 
-- 点击左上角 `京`：直接启动该用户的京东。
+- 点击左上角 `京`：直接启动该用户的京东；若左上角配置开关已启用且该用户为已解锁状态（`RUNNING_UNLOCKED`），则改为打开该用户的京东应用详情界面。
 - 点击右上角 `微`：直接启动该用户的微信。
 - 角标按下时有圆角高亮反馈。
 - 点击角标不会改变该序号的选中状态。
@@ -364,6 +365,7 @@ am force-stop --user <uid> <pkg>
     ├── MinimizeButton.java
     ├── RefreshButton.java
     ├── TextIconButton.java
+    ├── ConfigButton.java
     └── MenuButton.java
 ```
 
@@ -377,6 +379,7 @@ am force-stop --user <uid> <pkg>
 | `MinimizeButton.java` | Canvas 自绘最小化按钮 |
 | `RefreshButton.java` | Canvas 自绘刷新按钮及旋转动画 |
 | `TextIconButton.java` | Canvas 自绘单字按钮（用户0微信 `微`、用户0京东 `京`） |
+| `ConfigButton.java` | Canvas 自绘左上角配置开关按钮，启用后高亮 |
 | `MenuButton.java` | Canvas 自绘右上角菜单按钮 |
 | `AndroidManifest.xml` | 包名、Activity 配置、主题、图标等 |
 | `build.sh` | 本地 APK 构建脚本 |
@@ -387,6 +390,7 @@ am force-stop --user <uid> <pkg>
 FrameLayout rootFrame
 ├── LinearLayout content
 │   ├── FrameLayout titleRow
+│   │   ├── ConfigButton 左上角配置开关
 │   │   ├── TextView 标题
 │   │   └── MenuButton 右上角菜单
 │   ├── LinearLayout legend（3 项图例）
@@ -449,6 +453,7 @@ FrameLayout rootFrame
 16. **多开用户角标点击最小化**：`京`/`微`/`滴` 角标通过校验后调用与应用启动共用的 `startAppForUser()` 分支，启动命令禁用按钮控制设为 false 并立即 `moveTaskToBack(true)`，与底部 `京`/`微` 按钮保持一致；长按菜单启动/停止应用仍保留原有按钮禁用与不主动最小化逻辑。
 17. **右下角用户号切换启用/停用**：在 `SquareCheckBox.hitTestBadge()` 中为右下角用户号增加独立命中区域（`BADGE_USER_ID`），与 `京`/`微`/`滴` 角标热区互不重叠；点击后按当前状态复用 `am start-user`（启用）或 `am stop-user -w -f`（停用）流程，并保留当前勾选的多选序号。
 18. **标题显示应用名**：标题行由 `选择要启用或停用的用户` 改为读取 `R.string.app_name`（当前为 `UserPicker`），保持居中与自适应字号。
+19. **左上角配置开关**：标题行左上角增加 `ConfigButton`，默认关闭、`userpicker_settings` 中 `details_config_enabled` 持久化；点击切换启用态并变为青色高亮。启用后点击已解锁用户的 `京`/`微`/`滴` 角标或界面下方用户 0 的 `京`/`微` 按钮，改为通过 `android.settings.APPLICATION_DETAILS_SETTINGS` 打开对应用户的应用详情界面并最小化界面；该功能仅对已解锁用户生效，停止或锁定用户仍只提示 `请先启用该用户` / `请先解锁该用户`，不打开详情也不最小化。
 
 ## 10. 当前验证情况
 
@@ -478,6 +483,7 @@ FrameLayout rootFrame
 - 点击用户 0 `京` 按钮日志显示 `moveTaskToBack` 后 `START u0 ... com.jingdong.app.mall/.MainFrameActivity` 并进入京东；点击用户 0 `微` 按钮日志显示 `moveTaskToBack` 后 `START u0 ... com.tencent.mm/.ui.LauncherUI` 并进入微信；两次点击后 PickerActivity 任务均退到后台，重新打开后界面与按钮状态正常；点击期间不再触发底部按钮禁用变灰；默认不弹启动成功 Toast。
 - 用户序号格左下角按 `com.sdu.didi.psnger` 安装状态显示 `滴` 标记。
 - 右下角用户号切换启用/停用：`1080×2340 / 440dpi` 下先选中序号 2（用户 11），再点击序号 1 的右下角用户号 `10`，用户 10 由停止变为 `RUNNING_LOCKED`、序号 1 变为琥珀色，序号 2 的青色选中状态保持不变；再次点击用户号 `10`，用户 10 被停用回到 `State: -1`、序号 1 恢复深色，序号 2 仍保持青色选中；长按用户号仍打开 `序号 1（用户 10）` 长按菜单；标题行已显示 `UserPicker`；测试后已关闭并重新打开界面恢复默认。
+- 配置开关：默认关闭且重装后保持持久化值；开启后按钮变为青色高亮并保存；点击已解锁用户 10 的 `京` 角标，日志先出现 `moveTaskToBack` 再出现 `START u10 ... android.settings.APPLICATION_DETAILS_SETTINGS`，进入用户 10 的京东应用信息界面；开启后点击底部用户 0 `京`/`微` 按钮，分别进入用户 0 的京东/微信应用详情界面；开启后点击未解锁用户 10 的 `京` 角标只提示 `请先解锁该用户`，不打开详情、不最小化；开启后点击已停止用户 10 的 `京` 角标只提示 `请先启用该用户`，不打开详情、不最小化；测试后已关闭配置开关并恢复用户 10 停止状态。
 - 角标会话提醒与最小化：`1080×2340 / 440dpi` 下验证用户 10 点击 `京` 成功启动京东、点击 `微` 成功启动微信、点击 `滴` 成功启动滴滴（随后进入 `com.didi.sdk.app.MainActivity`），三次点击日志均先出现 `moveTaskToBack` 再出现对应 `START u10`，界面均最小化后进入对应应用；三个角标均显示字外边框 + 内部红色填充，文字无描边；点击 `滴` 不改变选中状态，长按 `滴` 仍打开长按菜单；停用用户 10 后三个提醒样式保持，且停用状态下点击 `滴` 只提示 `请先启用该用户`、不最小化；点击 X 退出并重新打开后恢复默认。
 - 退出后任务栈无 `PickerActivity`，`com.bo.userpicker` 进程不存在。
 - 启用/停用/全停命令、长按菜单启动/停止微信/京东校验正常。
