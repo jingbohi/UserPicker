@@ -56,9 +56,12 @@ public class PickerActivity extends Activity {
 
     private final List<SquareCheckBox> boxes = new ArrayList<SquareCheckBox>();
     private final List<Integer> userIds = new ArrayList<Integer>();
-    private final Set<Integer> launchedJdUsers = new HashSet<Integer>();
-    private final Set<Integer> launchedWechatUsers = new HashSet<Integer>();
-    private final Set<Integer> launchedDidiUsers = new HashSet<Integer>();
+    // Session-wide launch marks. Stored statically so they survive Activity
+    // recreation / a second PickerActivity instance within the same process;
+    // exit kills the process, which resets them.
+    private static final Set<Integer> launchedJdUsers = new HashSet<Integer>();
+    private static final Set<Integer> launchedWechatUsers = new HashSet<Integer>();
+    private static final Set<Integer> launchedDidiUsers = new HashSet<Integer>();
     private LinearLayout grid;
     private Button okButton;
     private Button stopButton;
@@ -168,6 +171,11 @@ public class PickerActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            restoreLaunchMarks(savedInstanceState, "launched_jd", launchedJdUsers);
+            restoreLaunchMarks(savedInstanceState, "launched_wechat", launchedWechatUsers);
+            restoreLaunchMarks(savedInstanceState, "launched_didi", launchedDidiUsers);
+        }
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         if (getWindow() != null) {
             getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -512,16 +520,46 @@ public class PickerActivity extends Activity {
                 new IntentFilter(Intent.ACTION_USER_PRESENT));
     }
 
+    private static void restoreLaunchMarks(Bundle state, String key,
+            Set<Integer> target) {
+        ArrayList<Integer> ids = state.getIntegerArrayList(key);
+        if (ids != null) {
+            target.addAll(ids);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putIntegerArrayList("launched_jd",
+                new ArrayList<Integer>(launchedJdUsers));
+        outState.putIntegerArrayList("launched_wechat",
+                new ArrayList<Integer>(launchedWechatUsers));
+        outState.putIntegerArrayList("launched_didi",
+                new ArrayList<Integer>(launchedDidiUsers));
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         // Badge state may have changed while the activity was minimized
-        // (the launch command completes in the background), so force a
-        // redraw on return instead of relying on setLaunchedFlags() to
-        // notice a change.
+        // (the launch command completes in the background), so apply the
+        // session marks directly before redrawing on return instead of
+        // relying on setLaunchedFlags() to notice a change.
+        applyLaunchedFlagsToBoxes();
         invalidateBadgeViews();
         refreshUserStates(false);
         scheduleRefresh(700L);
+    }
+
+    private void applyLaunchedFlagsToBoxes() {
+        for (int i = 0; i < boxes.size() && i < userIds.size(); i++) {
+            int uid = userIds.get(i);
+            boxes.get(i).setLaunchedFlags(
+                    launchedJdUsers.contains(uid),
+                    launchedWechatUsers.contains(uid),
+                    launchedDidiUsers.contains(uid));
+        }
     }
 
     private void invalidateBadgeViews() {
@@ -563,6 +601,9 @@ public class PickerActivity extends Activity {
             return;
         }
         closing = true;
+        launchedJdUsers.clear();
+        launchedWechatUsers.clear();
+        launchedDidiUsers.clear();
         dismissMenu();
         clearBadgePressed();
         handler.removeCallbacks(refreshRunnable);
