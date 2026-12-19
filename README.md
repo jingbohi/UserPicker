@@ -217,7 +217,8 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
 - 图标行中的 `京` 按钮启动用户 0 的京东，`微` 按钮启动用户 0 的微信。
 - 点击 `京` 或 `微` 后，在执行启动命令的同时将界面最小化到后台（与最小化按钮使用同一套 `moveTaskToBack(true)` 逻辑，保留 Activity、选中状态与菜单）。
 - 使用与角标启动相同的 Launcher 解析和 `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED` 标志，目标用户固定为 `--user 0`。
-- 执行期间禁用序号、操作按钮、最小化以及两个用户0启动按钮，结束后恢复；最小化后返回界面时按钮恢复可用。
+- 用户 0 启动不调用全局按钮禁用状态，避免点击 `京`/`微` 时底部 `停用`、`启用`、`全停` 和图标按钮短暂变灰；依靠立即最小化防止重复点击。
+- 启动命令失败时仍通过 Toast 提示失败原因。
 - 不改变多开用户网格的角标提醒状态。
 - 启动成功是否显示 Toast 同样受“操作提示 → 启动应用”控制；失败时显示失败提示。
 
@@ -467,7 +468,7 @@ FrameLayout rootFrame
 - 操作提示菜单打开时支持点击选项不关闭、点击其他位置/返回键只关闭菜单、点击最小化保留菜单。
 - 角标/菜单启动应用成功后默认不弹 Toast。
 - 底部用户 0 快捷启动按钮：在 `1080×2340 / 440dpi` 下 `退出 / 京 / 最小化 / 微 / 刷新` 五项等距排列、最小化居中，按钮顺序已与需求一致；`720×1520 / 320dpi` 下五项完整显示、最小化居中。
-- 点击用户 0 `京` 按钮日志显示 `moveTaskToBack` 后 `START u0 ... com.jingdong.app.mall/.MainFrameActivity` 并进入京东；点击用户 0 `微` 按钮日志显示 `moveTaskToBack` 后 `START u0 ... com.tencent.mm/.ui.LauncherUI` 并进入微信；两次点击后 PickerActivity 任务均退到后台，重新打开后界面与按钮状态正常；默认不弹启动成功 Toast。
+- 点击用户 0 `京` 按钮日志显示 `moveTaskToBack` 后 `START u0 ... com.jingdong.app.mall/.MainFrameActivity` 并进入京东；点击用户 0 `微` 按钮日志显示 `moveTaskToBack` 后 `START u0 ... com.tencent.mm/.ui.LauncherUI` 并进入微信；两次点击后 PickerActivity 任务均退到后台，重新打开后界面与按钮状态正常；点击期间不再触发底部按钮禁用变灰；默认不弹启动成功 Toast。
 - 用户序号格左下角按 `com.sdu.didi.psnger` 安装状态显示 `滴` 标记。
 - 角标会话提醒：`1080×2340 / 440dpi` 下验证用户 10 点击 `京` 成功启动京东、点击 `微` 成功启动微信（`START u10 ... com.tencent.mm/.ui.LauncherUI`）、点击 `滴` 成功启动滴滴（`START u10 ... com.sdu.didi.psnger/com.didi.sdk.app.launch.splash.SplashActivity`，随后进入 `com.didi.sdk.app.MainActivity`）后，三个角标均显示字外边框 + 内部红色填充，文字无描边；点击 `滴` 后滴滴进入前台且不改变选中状态，长按 `滴` 仍打开长按菜单；停用用户 10 后三个提醒样式保持；点击 X 退出并重新打开后恢复默认。
 - 退出后任务栈无 `PickerActivity`，`com.bo.userpicker` 进程不存在。

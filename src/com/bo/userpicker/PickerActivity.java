@@ -1010,7 +1010,7 @@ public class PickerActivity extends Activity {
         if (closing) {
             return;
         }
-        runAppCommand(0, badgeType, true);
+        runAppCommand(0, badgeType, true, false);
         minimizeDialog();
     }
 
@@ -1462,10 +1462,17 @@ public class PickerActivity extends Activity {
 
     private void runAppCommand(final int uid, final int badgeType,
             final boolean start) {
+        runAppCommand(uid, badgeType, start, true);
+    }
+
+    private void runAppCommand(final int uid, final int badgeType,
+            final boolean start, final boolean manageButtons) {
         if (closing) {
             return;
         }
-        setButtonsEnabled(false);
+        if (manageButtons) {
+            setButtonsEnabled(false);
+        }
         final String appName;
         final String pkg;
         final String fallback;
@@ -1527,7 +1534,9 @@ public class PickerActivity extends Activity {
                             if (closing || isFinishing() || isDestroyed()) {
                                 return;
                             }
-                            setButtonsEnabled(true);
+                            if (manageButtons) {
+                                setButtonsEnabled(true);
+                            }
                             Toast.makeText(PickerActivity.this,
                                     "执行失败，请确认已授予 Root 权限",
                                     Toast.LENGTH_LONG).show();
@@ -1541,7 +1550,9 @@ public class PickerActivity extends Activity {
                         if (closing || isFinishing() || isDestroyed()) {
                             return;
                         }
-                        setButtonsEnabled(true);
+                        if (manageButtons) {
+                            setButtonsEnabled(true);
+                        }
                         if (code == 0) {
                             if (start) {
                                 markBadgeLaunched(uid, badgeType);
