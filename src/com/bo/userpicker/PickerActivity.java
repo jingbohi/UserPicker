@@ -418,14 +418,14 @@ public class PickerActivity extends Activity {
         iconRow.addView(iconSpacer1, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
-        wechatUser0Button = new TextIconButton(this, "微", "启动用户0微信");
-        wechatUser0Button.setOnClickListener(new View.OnClickListener() {
+        jdUser0Button = new TextIconButton(this, "京", "启动用户0京东");
+        jdUser0Button.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                runUser0App(SquareCheckBox.BADGE_WECHAT);
+                runUser0App(SquareCheckBox.BADGE_JD);
             }
         });
-        iconRow.addView(wechatUser0Button,
+        iconRow.addView(jdUser0Button,
                 new LinearLayout.LayoutParams(dp(38), dp(38)));
 
         View iconSpacer2 = new View(this);
@@ -445,14 +445,14 @@ public class PickerActivity extends Activity {
         iconRow.addView(iconSpacer3, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
-        jdUser0Button = new TextIconButton(this, "京", "启动用户0京东");
-        jdUser0Button.setOnClickListener(new View.OnClickListener() {
+        wechatUser0Button = new TextIconButton(this, "微", "启动用户0微信");
+        wechatUser0Button.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                runUser0App(SquareCheckBox.BADGE_JD);
+                runUser0App(SquareCheckBox.BADGE_WECHAT);
             }
         });
-        iconRow.addView(jdUser0Button,
+        iconRow.addView(wechatUser0Button,
                 new LinearLayout.LayoutParams(dp(38), dp(38)));
 
         View iconSpacer4 = new View(this);
@@ -1011,6 +1011,7 @@ public class PickerActivity extends Activity {
             return;
         }
         runAppCommand(0, badgeType, true);
+        minimizeDialog();
     }
 
     private void startSelected() {
