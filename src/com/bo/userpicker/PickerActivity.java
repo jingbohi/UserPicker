@@ -38,8 +38,10 @@ import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -53,6 +55,8 @@ public class PickerActivity extends Activity {
 
     private final List<SquareCheckBox> boxes = new ArrayList<SquareCheckBox>();
     private final List<Integer> userIds = new ArrayList<Integer>();
+    private final Set<Integer> launchedJdUsers = new HashSet<Integer>();
+    private final Set<Integer> launchedWechatUsers = new HashSet<Integer>();
     private LinearLayout grid;
     private Button okButton;
     private Button stopButton;
@@ -633,6 +637,8 @@ public class PickerActivity extends Activity {
                 cb.setClickable(false);
                 cb.setFocusable(false);
                 cb.setEnabled(enabled);
+                cb.setLaunchedFlags(launchedJdUsers.contains(userId),
+                        launchedWechatUsers.contains(userId));
                 line.addView(cb, new LinearLayout.LayoutParams(cellWidth, cellHeight));
                 boxes.add(cb);
             }
@@ -776,6 +782,9 @@ public class PickerActivity extends Activity {
                                         Boolean.TRUE.equals(snap.jdInstalled.get(uid)),
                                         Boolean.TRUE.equals(snap.wechatInstalled.get(uid)),
                                         Boolean.TRUE.equals(snap.didiInstalled.get(uid)));
+                                box.setLaunchedFlags(
+                                        launchedJdUsers.contains(uid),
+                                        launchedWechatUsers.contains(uid));
                             }
                             if (clearSelectionOnRefresh) {
                                 pendingRefreshAttempts++;
@@ -1456,6 +1465,9 @@ public class PickerActivity extends Activity {
                         }
                         setButtonsEnabled(true);
                         if (code == 0) {
+                            if (start) {
+                                markAppLaunched(uid, wechat);
+                            }
                             if (!start || launchHintEnabled) {
                                 Toast.makeText(PickerActivity.this,
                                         "已" + action + appName
@@ -1471,6 +1483,21 @@ public class PickerActivity extends Activity {
                 });
             }
         }).start();
+    }
+
+    private void markAppLaunched(int uid, boolean wechat) {
+        if (wechat) {
+            launchedWechatUsers.add(uid);
+        } else {
+            launchedJdUsers.add(uid);
+        }
+        for (int i = 0; i < boxes.size(); i++) {
+            if (i < userIds.size() && userIds.get(i) == uid) {
+                boxes.get(i).setLaunchedFlags(
+                        launchedJdUsers.contains(uid),
+                        launchedWechatUsers.contains(uid));
+            }
+        }
     }
 
     private void runUsers(final List<Integer> users, final boolean enable,

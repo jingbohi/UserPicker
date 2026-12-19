@@ -15,13 +15,14 @@
 - 通过角标一键启动指定用户的京东或微信。
 - 通过长按菜单启动/停止指定用户的京东或微信。
 - 在已安装滴滴出行的用户序号左下角显示安装标记。
+- 本次会话内成功启动过某用户的京东/微信后，对应角标变为红色提醒（停用用户或停止应用后仍保持，退出重开后重置）。
 - 右上角菜单提供“启动应用”“最小界面”操作提示开关，默认关闭并持久化保存。
 - 弹窗支持最小化到后台并保留状态；退出时彻底结束任务和进程。
 - 适配不同分辨率、屏幕密度和字体缩放，目标真机为小米 10S（MIUI）。
 
 ## 2. 运行与编译环境
 
-- 最低 SDK：21（Android 5.0）
+- 最低 SDK：26（Android 8.0）
 - 目标 SDK：29（Android 10）
 - 当前测试设备：MIUI V12 / Android 10 模拟器 `emulator-5554`
 - 当前物理分辨率：`1080×2340`，density `440`
@@ -96,6 +97,7 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
    - 左上角 `京` 表示已安装京东
    - 右上角 `微` 表示已安装微信
    - 左下角 `滴` 表示已安装滴滴（`com.sdu.didi.psnger`，仅状态标识）
+   - 本次会话内成功启动过该用户的京东/微信后，对应 `京`/`微` 角标变为红色 `#FF5252` 并加 `#1B1B1B` 深色描边
 4. **操作按钮行**：`停用`、`启用`、`全停`，单行等宽排列
 5. **底部图标行**：`退出 X`（左）、`最小化 —`（中）、`刷新`（右）
    - 均为 38dp Canvas 自绘按钮
@@ -114,6 +116,15 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
 | 已选中 | `#4DD0E1` 青色 | `#B2EBF2` | `#102A2E` |
 
 选中状态优先级最高，会覆盖用户状态颜色。
+
+角标提醒配色：
+
+| 角标情况 | 颜色 |
+|---|---|
+| 普通安装状态 | 跟随格子文字颜色（深色格白色 / 浅色格深色） |
+| 本次会话内成功启动过对应应用 | 填充 `#FF5252` 红色，外加 `#1B1B1B` 深色描边，在深色、绿色、琥珀色和青色选中格上均保持可读 |
+
+角标提醒仅针对可启动的 `京` 和 `微`；`滴` 没有启动入口，不参与本次会话提醒。
 
 ## 5. 交互说明
 
@@ -143,6 +154,15 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
   - 高度：`min(24dp, 格子高度 × 42%)`
   - 角标热区避开格子中心，中心区域仍用于选择。
 - 左下角 `滴` 仅表示该用户已安装滴滴（`com.sdu.didi.psnger`），不参与快捷启动；点击该区域按普通格子点击处理。
+
+**会话启动提醒标记：**
+
+- 只有用户在 `RUNNING_UNLOCKED` 状态且京东/微信成功启动（命令返回成功）后，才在 `PickerActivity` 内存中记录该用户对应应用已启动过；失败校验或命令失败不记录。
+- 长按菜单中的 `启动京东` / `启动微信` 与角标点击共用同一执行逻辑，成功启动后也会记录并变色。
+- 标记只存在本次 Activity/进程会话内，不写入 `SharedPreferences`。
+- 标记后即使停止该应用、停用该用户、刷新用户状态、取消选中，或最小化后恢复同一 Activity 实例，角标颜色仍保持不变。
+- 通过左下角 X 或返回键退出后进程结束，重新打开 `UserPicker` 时标记清零，角标恢复默认颜色。
+- 标记的是“本次会话是否成功启动过”，不读取系统进程/缓存状态。
 
 ### 5.3 长按菜单
 
@@ -189,6 +209,7 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
 - **停止京东/微信**：要求对应应用已安装，且用户已启用（非停止状态）。
 - 执行期间禁用按钮和序号。
 - 操作完成后不退出弹窗；启动成功是否显示 Toast 由右上角菜单“操作提示 → 启动应用”控制（默认关闭），停止成功及失败仍 Toast 提示结果。
+- 启动成功同时写入本次会话角标提醒标记；停止应用不清除该标记。
 
 ### 5.6 刷新与解锁监听
 
@@ -333,8 +354,8 @@ am force-stop --user <uid> <pkg>
 
 | 文件 | 职责 |
 |---|---|
-| `PickerActivity.java` | 主界面、窗口配置、网格触摸、角标点击、长按菜单、状态读取、用户操作、应用命令、退出/最小化逻辑 |
-| `SquareCheckBox.java` | 自定义序号格：状态配色、选中绘制、序号/用户号/京微滴角标、角标命中测试与按下反馈 |
+| `PickerActivity.java` | 主界面、窗口配置、网格触摸、角标点击、长按菜单、状态读取、用户操作、应用命令、会话启动标记、退出/最小化逻辑 |
+| `SquareCheckBox.java` | 自定义序号格：状态配色、选中绘制、序号/用户号/京微滴角标、角标命中测试、按下反馈与启动提醒红色描边 |
 | `ExitButton.java` | Canvas 自绘退出 X 按钮 |
 | `MinimizeButton.java` | Canvas 自绘最小化按钮 |
 | `RefreshButton.java` | Canvas 自绘刷新按钮及旋转动画 |
@@ -363,7 +384,7 @@ FrameLayout rootFrame
 ## 8. Manifest 关键配置
 
 ```xml
-<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="29" />
+<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="29" />
 
 <application
     android:allowBackup="false"
@@ -387,7 +408,7 @@ FrameLayout rootFrame
 - 已移除 `android:noHistory="true"`，否则最小化到后台时 Activity 会被销毁，无法保留选中状态和菜单。
 - 当前仍保留 `android:excludeFromRecents="true"`，最小化后通过桌面图标恢复。
 - `launchMode="singleTop"` 配合 `moveTaskToBack` 保留原实例。
-- `minSdkVersion="21"` 支持 Android 5.0 及以上；代码仅使用 API 21 及以下接口。
+- `minSdkVersion="26"` 支持 Android 8.0 及以上，D8 使用 `--min-api 26`。
 - `android:hardwareAccelerated="false"` 使用软件绘制，模拟器实测 PSS 从约 65 MB 降至约 38.5 MB。
 
 ## 9. 设计决策记录
@@ -401,10 +422,11 @@ FrameLayout rootFrame
 7. **底部按钮统一使用 Canvas 自绘**：退出/最小化/刷新保持统一视觉，刷新按钮只在刷新时有动画。
 8. **所有界面尺寸按内容与屏幕自适应**：标题字号、图例字号、网格列宽/行高、角标热区均随屏幕宽度、密度和用户数量计算。
 9. **关闭硬件加速以降低内存**：自绘界面较简单，软件绘制足以满足交互与短动画；同时避免 EGL/GL 图形缓冲区开销。模拟器 Android 10 实测 PSS 约 38.5 MB（优化前约 65 MB）。
-10. **最低支持 Android 5.0**：不引入 AndroidX 和第三方库，保持 APK 极小的同时将 `minSdkVersion` 降至 21，并使用 API 21 作为 D8 `--min-api`。
+10. **最低支持 Android 8.0**：不引入 AndroidX 和第三方库，保持 APK 精简；`minSdkVersion` 调整为 26，D8 使用 `--min-api 26`。
 11. **滴滴仅作为安装状态标记**：某用户安装 `com.sdu.didi.psnger` 时在左下角绘制 `滴` 字角标，与右下角用户号分开；不占用快捷启动热区，也不改变长按菜单。
 12. **角标启动对齐桌面图标**：按 `ACTION_MAIN` + `CATEGORY_LAUNCHER` 解析入口 Activity，并使用 `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED` 显式启动，使目标 Activity 与任务复用行为尽量与点击该用户桌面图标一致。
 13. **右上角操作提示菜单**：与刷新按钮统一为 38dp Canvas 按钮；菜单复用 `rootFrame` 内固定尺寸覆盖层机制，避免 PopupWindow 和弹窗尺寸跳动；选项默认关闭并持久化。
+14. **角标会话启动提醒**：不额外读取应用进程，使用 `PickerActivity` 内存集合记录本次会话成功启动过的用户京东/微信；角标改为 `#FF5252` 红色加 `#1B1B1B` 描边，避免在绿色、琥珀色、青色格上对比度不足；退出重建后自然重置。
 
 ## 10. 当前验证情况
 
@@ -431,14 +453,15 @@ FrameLayout rootFrame
 - 操作提示菜单打开时支持点击选项不关闭、点击其他位置/返回键只关闭菜单、点击最小化保留菜单。
 - 角标/菜单启动应用成功后默认不弹 Toast。
 - 用户序号格左下角按 `com.sdu.didi.psnger` 安装状态显示 `滴` 标记。
+- 角标会话启动提醒：`1080×2340 / 440dpi` 下验证用户 10 点击 `京` 成功启动京东后，`京` 变为红色描边角标；停止京东并刷新、选中该格（青色底）、停用用户 10（深色底）后红色保持；最小化后恢复保持；点击 X 退出并重新打开后恢复默认白色。
 - 退出后任务栈无 `PickerActivity`，`com.bo.userpicker` 进程不存在。
 - 启用/停用/全停命令、长按菜单启动/停止微信/京东校验正常。
-- 用户 10 当前为 `RUNNING_UNLOCKED`（用于启动验证），其余多开用户为停止状态。
-- `minSdkVersion=21` 构建通过，APK 标识最低支持 Android 5.0。
+- 启动提醒验证使用 `RUNNING_UNLOCKED` 的用户 10；验证完成后已停止该用户，恢复所有多开用户停止状态。
+- `minSdkVersion=26` 构建通过，APK 标识最低支持 Android 8.0，并在 Android 10 模拟器安装运行正常。
 - 关闭硬件加速后 PSS 约 38.5 MB（原约 65 MB），界面与核心交互正常。
 
 尚未完整验证：
 
-- Android 5.0 / 5.1 真机或模拟器上的 Root 命令兼容性（`am start-user` / `am stop-user`、`dumpsys user` / `dumpsys package` 输出格式）。
+- Android 8.0 / 8.1 真机或模拟器上的 Root 命令兼容性（`am start-user` / `am stop-user`、`dumpsys user` / `dumpsys package` 输出格式）。
 - 小米 10S 真机上的 MIUI 后台策略、从桌面图标恢复任务、Root 授权和角标点击手感。
 - 用户 10 的微信/京东启动、Activity 入口和任务复用已通过 `am start` 日志与 `dumpsys activity` 验证；尚未与 MIUI 桌面真实点击的动画和 MIUI 专有启动行为逐帧对比。

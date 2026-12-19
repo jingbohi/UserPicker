@@ -3,7 +3,7 @@
     package="com.bo.userpicker"
     android:versionCode="1"
     android:versionName="1.0">
-    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="29" />
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="29" />
     <application
         android:allowBackup="false"
         android:hardwareAccelerated="false"
