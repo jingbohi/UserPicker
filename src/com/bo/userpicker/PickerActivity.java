@@ -499,10 +499,6 @@ public class PickerActivity extends Activity {
             keepMenuOnNextPause = false;
         }
         overridePendingTransition(0, 0);
-        if (moved) {
-            Toast.makeText(this, "已最小化，可从桌面图标重新打开",
-                    Toast.LENGTH_SHORT).show();
-        }
     }
 
     @Override
@@ -621,6 +617,7 @@ public class PickerActivity extends Activity {
         final Map<Integer, Integer> states = new HashMap<Integer, Integer>();
         final Map<Integer, Boolean> jdInstalled = new HashMap<Integer, Boolean>();
         final Map<Integer, Boolean> wechatInstalled = new HashMap<Integer, Boolean>();
+        final Map<Integer, Boolean> didiInstalled = new HashMap<Integer, Boolean>();
         final List<Integer> ids = new ArrayList<Integer>();
         boolean ok;
     }
@@ -630,7 +627,8 @@ public class PickerActivity extends Activity {
         try {
             String cmd = "dumpsys user; a=$?; echo __UP_SPLIT__; "
                     + "dumpsys package com.tencent.mm; echo __UP_SPLIT__; "
-                    + "dumpsys package com.jingdong.app.mall; exit $a";
+                    + "dumpsys package com.jingdong.app.mall; echo __UP_SPLIT__; "
+                    + "dumpsys package com.sdu.didi.psnger; exit $a";
             Process p = Runtime.getRuntime().exec(
                     new String[]{"su", "-c", cmd});
             BufferedReader reader = new BufferedReader(
@@ -678,14 +676,20 @@ public class PickerActivity extends Activity {
                             currentUser = -1;
                         }
                     }
-                } else if (section == 1 || section == 2) {
+                } else if (section >= 1 && section <= 3) {
                     Matcher pkgMatcher = pkgPattern.matcher(line);
                     if (pkgMatcher.find()) {
                         int uid = Integer.parseInt(pkgMatcher.group(1));
                         if (uid >= FIRST_USER) {
                             boolean installed = "true".equals(pkgMatcher.group(2));
-                            Map<Integer, Boolean> target = section == 1
-                                    ? snap.wechatInstalled : snap.jdInstalled;
+                            Map<Integer, Boolean> target;
+                            if (section == 1) {
+                                target = snap.wechatInstalled;
+                            } else if (section == 2) {
+                                target = snap.jdInstalled;
+                            } else {
+                                target = snap.didiInstalled;
+                            }
                             Boolean old = target.get(uid);
                             if (installed) {
                                 target.put(uid, Boolean.TRUE);
@@ -741,7 +745,8 @@ public class PickerActivity extends Activity {
                                         ? SquareCheckBox.STATE_STOPPED : state);
                                 box.setInstalledFlags(
                                         Boolean.TRUE.equals(snap.jdInstalled.get(uid)),
-                                        Boolean.TRUE.equals(snap.wechatInstalled.get(uid)));
+                                        Boolean.TRUE.equals(snap.wechatInstalled.get(uid)),
+                                        Boolean.TRUE.equals(snap.didiInstalled.get(uid)));
                             }
                             if (clearSelectionOnRefresh) {
                                 pendingRefreshAttempts++;

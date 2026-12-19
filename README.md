@@ -1,12 +1,12 @@
 # UserPicker 项目文档
 
-> 更新日期：2026-12-18  
+> 更新日期：2026-12-19  
 > 包名：`com.bo.userpicker`  
 > 当前 APK：`/home/user/userpicker/UserPicker.apk`
 
 ## 1. 项目简介
 
-`UserPicker` 是一个面向多开用户环境的 Android 用户管理小工具，安装并运行在用户 0，通过 Root 权限管理其他多开用户（当前实际为 10–49），并支持快捷启动/停止这些用户中的京东和微信。
+`UserPicker` 是一个面向多开用户环境的 Android 用户管理小工具，安装并运行在用户 0，通过 Root 权限管理其他多开用户（当前实际为 10–49），并支持快捷启动/停止这些用户中的京东和微信，以及显示滴滴安装标记。
 
 项目目标：
 
@@ -14,6 +14,7 @@
 - 批量启用、停用、全部停用已启用的多开用户。
 - 通过角标一键启动指定用户的京东或微信。
 - 通过长按菜单启动/停止指定用户的京东或微信。
+- 在已安装滴滴出行的用户序号左下角显示安装标记。
 - 弹窗支持最小化到后台并保留状态；退出时彻底结束任务和进程。
 - 适配不同分辨率、屏幕密度和字体缩放，目标真机为小米 10S（MIUI）。
 
@@ -93,6 +94,7 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
    - 每格右下角用较小字号显示实际用户号
    - 左上角 `京` 表示已安装京东
    - 右上角 `微` 表示已安装微信
+   - 左下角 `滴` 表示已安装滴滴（`com.sdu.didi.psnger`，仅状态标识）
 4. **操作按钮行**：`停用`、`启用`、`全停`，单行等宽排列
 5. **底部图标行**：`退出 X`（左）、`最小化 —`（中）、`刷新`（右）
    - 均为 38dp Canvas 自绘按钮
@@ -139,6 +141,7 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
   - 宽度：`min(26dp, 格子宽度 × 46%)`
   - 高度：`min(24dp, 格子高度 × 42%)`
   - 角标热区避开格子中心，中心区域仍用于选择。
+- 左下角 `滴` 仅表示该用户已安装滴滴（`com.sdu.didi.psnger`），不参与快捷启动；点击该区域按普通格子点击处理。
 
 ### 5.3 长按菜单
 
@@ -201,7 +204,7 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
 - Activity、任务、进程、选中状态均保留，可从桌面图标重新打开同一个 `PickerActivity` 实例。
 - 界面打开时若长按菜单仍显示，最小化后恢复仍保留菜单。
 - 最小化前取消长按计时、取消角标按下状态、结束拖动状态。
-- 最小化成功提示：`已最小化，可从桌面图标重新打开`。
+- 最小化时不显示 Toast 提示。
 
 ### 5.8 退出
 
@@ -225,12 +228,13 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
 
 ### 6.1 读取用户状态和应用安装状态
 
-单次 Root 命令读取三部分数据，使用 `__UP_SPLIT__` 分隔：
+单次 Root 命令读取四部分数据，使用 `__UP_SPLIT__` 分隔：
 
 ```bash
 dumpsys user; a=$?; echo __UP_SPLIT__; \
 dumpsys package com.tencent.mm; echo __UP_SPLIT__; \
-dumpsys package com.jingdong.app.mall; exit $a
+dumpsys package com.jingdong.app.mall; echo __UP_SPLIT__; \
+dumpsys package com.sdu.didi.psnger; exit $a
 ```
 
 解析规则：
@@ -260,7 +264,8 @@ am stop-user -w -f <userId>
 ### 6.3 启动应用
 
 微信包名：`com.tencent.mm`  
-京东包名：`com.jingdong.app.mall`
+京东包名：`com.jingdong.app.mall`  
+滴滴包名：`com.sdu.didi.psnger`（仅读取安装状态并显示左下角标记，不提供启动/停止）
 
 启动前动态解析入口 Activity：
 
@@ -305,7 +310,7 @@ am force-stop --user <uid> <pkg>
 | 文件 | 职责 |
 |---|---|
 | `PickerActivity.java` | 主界面、窗口配置、网格触摸、角标点击、长按菜单、状态读取、用户操作、应用命令、退出/最小化逻辑 |
-| `SquareCheckBox.java` | 自定义序号格：状态配色、选中绘制、序号/用户号/京微角标、角标命中测试与按下反馈 |
+| `SquareCheckBox.java` | 自定义序号格：状态配色、选中绘制、序号/用户号/京微滴角标、角标命中测试与按下反馈 |
 | `ExitButton.java` | Canvas 自绘退出 X 按钮 |
 | `MinimizeButton.java` | Canvas 自绘最小化按钮 |
 | `RefreshButton.java` | Canvas 自绘刷新按钮及旋转动画 |
@@ -371,6 +376,7 @@ FrameLayout rootFrame
 8. **所有界面尺寸按内容与屏幕自适应**：标题字号、图例字号、网格列宽/行高、角标热区均随屏幕宽度、密度和用户数量计算。
 9. **关闭硬件加速以降低内存**：自绘界面较简单，软件绘制足以满足交互与短动画；同时避免 EGL/GL 图形缓冲区开销。模拟器 Android 10 实测 PSS 约 38.5 MB（优化前约 65 MB）。
 10. **最低支持 Android 5.0**：不引入 AndroidX 和第三方库，保持 APK 极小的同时将 `minSdkVersion` 降至 21，并使用 API 21 作为 D8 `--min-api`。
+11. **滴滴仅作为安装状态标记**：某用户安装 `com.sdu.didi.psnger` 时在左下角绘制 `滴` 字角标，与右下角用户号分开；不占用快捷启动热区，也不改变长按菜单。
 
 ## 10. 当前验证情况
 
@@ -390,7 +396,8 @@ FrameLayout rootFrame
 - 菜单打开时点击弹窗外部空白只关闭菜单，Activity 保持前台。
 - 返回键先关菜单，再按一次退出。
 - 刷新按钮和手动刷新提示正常。
-- 最小化后进程保留、原 Activity 实例和选中状态保留。
+- 最小化后进程保留、原 Activity 实例和选中状态保留，最小化时不弹 Toast。
+- 用户序号格左下角按 `com.sdu.didi.psnger` 安装状态显示 `滴` 标记。
 - 退出后任务栈无 `PickerActivity`，`com.bo.userpicker` 进程不存在。
 - 启用/停用/全停命令、长按菜单启动/停止微信/京东校验正常。
 - 当前所有多开用户为停止状态。
