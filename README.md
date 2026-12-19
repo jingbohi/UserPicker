@@ -17,7 +17,7 @@
 - 在已安装滴滴出行的用户序号左下角显示安装标记，并支持角标启动滴滴。
 - 本次会话内成功启动过某用户的京东、微信或滴滴后，对应角标显示红色边框提醒（停用用户或停止应用后仍保持，退出重开后重置）。
 - 右上角菜单提供“启动应用”“最小界面”操作提示开关，默认关闭并持久化保存。
-- 弹窗支持最小化到后台并保留状态；退出时彻底结束任务和进程。
+- 底部提供用户 0 的微信、京东快捷启动按钮；弹窗支持最小化到后台并保留状态；退出时彻底结束任务和进程。
 - 适配不同分辨率、屏幕密度和字体缩放，目标真机为小米 10S（MIUI）。
 
 ## 2. 运行与编译环境
@@ -99,8 +99,9 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
    - 左下角 `滴` 表示已安装滴滴（`com.sdu.didi.psnger`），点击可启动滴滴
    - 本次会话内成功启动过该用户的京东、微信或滴滴后，对应角标在字外绘制边框并在框内填充红色 `#FF5252`
 4. **操作按钮行**：`停用`、`启用`、`全停`，单行等宽排列
-5. **底部图标行**：`退出 X`（左）、`最小化 —`（中）、`刷新`（右）
-   - 均为 38dp Canvas 自绘按钮
+5. **底部图标行**：从左到右为 `退出 X`、`用户0微信 微`、`最小化 —`、`用户0京东 京`、`刷新`
+   - 均为 38dp Canvas 自绘按钮，5 个按钮等距排列，最小化按钮保持居中
+   - `微`、`京` 两个用户0启动按钮使用与刷新按钮一致的圆角底色、边框、按下态与禁用态
    - 右上角菜单按钮与底部按钮使用同样的圆角底色和图标风格
    - 刷新按钮仅在刷新时旋转
 
@@ -210,6 +211,14 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
 - 执行期间禁用按钮和序号。
 - 操作完成后不退出弹窗；启动成功是否显示 Toast 由右上角菜单“操作提示 → 启动应用”控制（默认关闭），停止成功及失败仍 Toast 提示结果。
 - 启动成功同时写入本次会话角标提醒标记；停止应用不清除该标记。
+
+**用户 0 快捷启动按钮：**
+
+- 图标行中的 `微` 按钮启动用户 0 的微信，`京` 按钮启动用户 0 的京东。
+- 使用与角标启动相同的 Launcher 解析和 `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED` 标志，目标用户固定为 `--user 0`。
+- 执行期间禁用序号、操作按钮、最小化以及两个用户0启动按钮，结束后恢复。
+- 不改变多开用户网格的角标提醒状态。
+- 启动成功是否显示 Toast 同样受“操作提示 → 启动应用”控制；失败时显示失败提示。
 
 ### 5.6 刷新与解锁监听
 
@@ -348,6 +357,7 @@ am force-stop --user <uid> <pkg>
     ├── ExitButton.java
     ├── MinimizeButton.java
     ├── RefreshButton.java
+    ├── TextIconButton.java
     └── MenuButton.java
 ```
 
@@ -360,6 +370,7 @@ am force-stop --user <uid> <pkg>
 | `ExitButton.java` | Canvas 自绘退出 X 按钮 |
 | `MinimizeButton.java` | Canvas 自绘最小化按钮 |
 | `RefreshButton.java` | Canvas 自绘刷新按钮及旋转动画 |
+| `TextIconButton.java` | Canvas 自绘单字按钮（用户0微信 `微`、用户0京东 `京`） |
 | `MenuButton.java` | Canvas 自绘右上角菜单按钮 |
 | `AndroidManifest.xml` | 包名、Activity 配置、主题、图标等 |
 | `build.sh` | 本地 APK 构建脚本 |
@@ -375,7 +386,7 @@ FrameLayout rootFrame
 │   ├── LinearLayout legend（3 项图例）
 │   ├── LinearLayout grid（多行，每行最多 6 个 SquareCheckBox）
 │   ├── LinearLayout buttons（停用 / 启用 / 全停）
-│   └── LinearLayout iconRow（退出 / 最小化 / 刷新）
+│   └── LinearLayout iconRow（退出 / 用户0微信微 / 最小化 / 用户0京东京 / 刷新）
 ├── View menuCatcher（仅菜单打开时存在，覆盖整个弹窗内容）
 └── LinearLayout menuPanel（仅菜单打开时存在：长按 2×2 菜单或右上角操作提示菜单）
 ```
@@ -428,6 +439,7 @@ FrameLayout rootFrame
 12. **角标启动对齐桌面图标**：按 `ACTION_MAIN` + `CATEGORY_LAUNCHER` 解析入口 Activity，并使用 `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED` 显式启动，使目标 Activity 与任务复用行为尽量与点击该用户桌面图标一致。
 13. **右上角操作提示菜单**：与刷新按钮统一为 38dp Canvas 按钮；菜单复用 `rootFrame` 内固定尺寸覆盖层机制，避免 PopupWindow 和弹窗尺寸跳动；选项默认关闭并持久化。
 14. **角标会话提醒**：不额外读取应用进程，使用 `PickerActivity` 内存集合记录本次会话成功启动过京东、微信或滴滴的用户；提示样式为字外 `#1B1B1B` 边框 + 内部 `#FF5252` 红色填充 + 深色文字，不给文字加描边；退出重建后自然重置。
+15. **用户 0 快捷启动按钮**：在底部图标行按 `退出 / 微 / 最小化 / 京 / 刷新` 排列，5 个按钮等宽等距，最小化保持居中；`微`/`京` 复用 `TextIconButton` 统一圆角底样式，并复用多开应用的 Launcher 启动命令逻辑。
 
 ## 10. 当前验证情况
 
@@ -453,6 +465,8 @@ FrameLayout rootFrame
 - 开启“启动应用”后启动成功弹 Toast，关闭后不弹；开启“最小界面”后最小化成功弹 Toast，关闭后不弹。
 - 操作提示菜单打开时支持点击选项不关闭、点击其他位置/返回键只关闭菜单、点击最小化保留菜单。
 - 角标/菜单启动应用成功后默认不弹 Toast。
+- 底部新增用户 0 快捷启动按钮：在 `1080×2340 / 440dpi` 与 `720×1520 / 320dpi` 下 `退出 / 微 / 最小化 / 京 / 刷新` 五项完整显示、等距且最小化居中。
+- 点击用户 0 `微` 按钮日志显示 `START u0 ... com.tencent.mm/.ui.LauncherUI` 并进入微信；点击用户 0 `京` 按钮日志显示 `START u0 ... com.jingdong.app.mall/.MainFrameActivity` 并进入京东；默认不弹启动成功 Toast。
 - 用户序号格左下角按 `com.sdu.didi.psnger` 安装状态显示 `滴` 标记。
 - 角标会话提醒：`1080×2340 / 440dpi` 下验证用户 10 点击 `京` 成功启动京东、点击 `微` 成功启动微信（`START u10 ... com.tencent.mm/.ui.LauncherUI`）、点击 `滴` 成功启动滴滴（`START u10 ... com.sdu.didi.psnger/com.didi.sdk.app.launch.splash.SplashActivity`，随后进入 `com.didi.sdk.app.MainActivity`）后，三个角标均显示字外边框 + 内部红色填充，文字无描边；点击 `滴` 后滴滴进入前台且不改变选中状态，长按 `滴` 仍打开长按菜单；停用用户 10 后三个提醒样式保持；点击 X 退出并重新打开后恢复默认。
 - 退出后任务栈无 `PickerActivity`，`com.bo.userpicker` 进程不存在。

@@ -64,6 +64,8 @@ public class PickerActivity extends Activity {
     private Button stopAllButton;
     private RefreshButton refreshButton;
     private MinimizeButton minimizeButton;
+    private TextIconButton wechatUser0Button;
+    private TextIconButton jdUser0Button;
     private MenuButton menuButton;
     private SharedPreferences settings;
     private boolean launchHintEnabled;
@@ -416,6 +418,20 @@ public class PickerActivity extends Activity {
         iconRow.addView(iconSpacer1, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
+        wechatUser0Button = new TextIconButton(this, "微", "启动用户0微信");
+        wechatUser0Button.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                runUser0App(SquareCheckBox.BADGE_WECHAT);
+            }
+        });
+        iconRow.addView(wechatUser0Button,
+                new LinearLayout.LayoutParams(dp(38), dp(38)));
+
+        View iconSpacer2 = new View(this);
+        iconRow.addView(iconSpacer2, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+
         minimizeButton = new MinimizeButton(this);
         minimizeButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -425,8 +441,22 @@ public class PickerActivity extends Activity {
         });
         iconRow.addView(minimizeButton, new LinearLayout.LayoutParams(dp(38), dp(38)));
 
-        View iconSpacer2 = new View(this);
-        iconRow.addView(iconSpacer2, new LinearLayout.LayoutParams(
+        View iconSpacer3 = new View(this);
+        iconRow.addView(iconSpacer3, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+
+        jdUser0Button = new TextIconButton(this, "京", "启动用户0京东");
+        jdUser0Button.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                runUser0App(SquareCheckBox.BADGE_JD);
+            }
+        });
+        iconRow.addView(jdUser0Button,
+                new LinearLayout.LayoutParams(dp(38), dp(38)));
+
+        View iconSpacer4 = new View(this);
+        iconRow.addView(iconSpacer4, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
         refreshButton = new RefreshButton(this);
@@ -965,9 +995,22 @@ public class PickerActivity extends Activity {
         if (minimizeButton != null) {
             minimizeButton.setEnabled(enabled);
         }
+        if (wechatUser0Button != null) {
+            wechatUser0Button.setEnabled(enabled);
+        }
+        if (jdUser0Button != null) {
+            jdUser0Button.setEnabled(enabled);
+        }
         for (CheckBox cb : boxes) {
             cb.setEnabled(enabled);
         }
+    }
+
+    private void runUser0App(int badgeType) {
+        if (closing) {
+            return;
+        }
+        runAppCommand(0, badgeType, true);
     }
 
     private void startSelected() {
