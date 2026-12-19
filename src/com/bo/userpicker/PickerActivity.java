@@ -5,6 +5,8 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
@@ -45,6 +47,9 @@ public class PickerActivity extends Activity {
     private static final String TAG = "UserPicker";
     private static final int FIRST_USER = 10;
     private static final int COLUMNS = 6;
+    private static final String PREFS_NAME = "userpicker_settings";
+    private static final String PREF_LAUNCH_HINT = "hint_launch_app";
+    private static final String PREF_MINIMIZE_HINT = "hint_minimize";
 
     private final List<SquareCheckBox> boxes = new ArrayList<SquareCheckBox>();
     private final List<Integer> userIds = new ArrayList<Integer>();
@@ -54,6 +59,10 @@ public class PickerActivity extends Activity {
     private Button stopAllButton;
     private RefreshButton refreshButton;
     private MinimizeButton minimizeButton;
+    private MenuButton menuButton;
+    private SharedPreferences settings;
+    private boolean launchHintEnabled;
+    private boolean minimizeHintEnabled;
     private FrameLayout rootFrame;
     private View menuCatcher;
     private View menuPanel;
@@ -157,6 +166,9 @@ public class PickerActivity extends Activity {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         rootPad = dp(14);
         windowWidth = Math.min((int) (dm.widthPixels * 0.92f), dp(460));
+        settings = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        launchHintEnabled = settings.getBoolean(PREF_LAUNCH_HINT, false);
+        minimizeHintEnabled = settings.getBoolean(PREF_MINIMIZE_HINT, false);
 
         FrameLayout root = new FrameLayout(this);
         GradientDrawable dialogBg = new GradientDrawable();
@@ -168,22 +180,35 @@ public class PickerActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(rootPad, rootPad, rootPad, rootPad);
 
-        LinearLayout titleRow = new LinearLayout(this);
-        titleRow.setOrientation(LinearLayout.HORIZONTAL);
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout titleRow = new FrameLayout(this);
         titleRow.setPadding(0, dp(2), 0, dp(6));
 
         TextView title = new TextView(this);
         title.setText("选择要启用或停用的用户");
-        int titleAvail = windowWidth - rootPad * 2;
+        int titleAvail = windowWidth - rootPad * 2 - dp(44) * 2;
         titleTextPx = Math.max(12f * dm.density,
                 Math.min(18f * dm.scaledDensity, titleAvail / 11.6f));
         title.setTextSize(TypedValue.COMPLEX_UNIT_PX, titleTextPx);
         title.setSingleLine(true);
         title.setGravity(Gravity.CENTER);
-        titleRow.addView(title, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        title.setPadding(dp(44), 0, dp(44), 0);
+        FrameLayout.LayoutParams titleLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT);
+        titleLp.gravity = Gravity.CENTER_VERTICAL;
+        titleRow.addView(title, titleLp);
+
+        menuButton = new MenuButton(this);
+        menuButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showSettingsMenu();
+            }
+        });
+        FrameLayout.LayoutParams menuBtnLp = new FrameLayout.LayoutParams(
+                dp(38), dp(38));
+        menuBtnLp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+        titleRow.addView(menuButton, menuBtnLp);
         content.addView(titleRow, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -499,6 +524,10 @@ public class PickerActivity extends Activity {
             keepMenuOnNextPause = false;
         }
         overridePendingTransition(0, 0);
+        if (moved && minimizeHintEnabled) {
+            Toast.makeText(this, "已最小化，可从桌面图标重新打开",
+                    Toast.LENGTH_SHORT).show();
+        }
     }
 
     @Override
@@ -578,7 +607,7 @@ public class PickerActivity extends Activity {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int gridWidth = Math.max(dp(120), windowWidth - rootPad * 2);
         int cellWidth = Math.max(dp(34), gridWidth / COLUMNS);
-        float titleBlock = titleTextPx * 1.3f + dp(8);
+        float titleBlock = Math.max(titleTextPx * 1.3f, dp(38)) + dp(8);
         float legendBlock = Math.max(dp(11), legendTextPx * 1.3f) + dp(10);
         int buttonsBlock = dp(44) + dp(8) + dp(38) + dp(8);
         int fixedHeight = rootPad * 2 + (int) (titleBlock + legendBlock) + buttonsBlock;
@@ -1135,6 +1164,120 @@ public class PickerActivity extends Activity {
 
         int menuWidth = grid.getWidth() > 0
                 ? grid.getWidth() : windowWidth - rootPad * 2;
+        showMenuOverlay(panel, menuWidth, false);
+    }
+
+    private void showSettingsMenu() {
+        if (closing) {
+            return;
+        }
+        dismissMenu();
+
+        final LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setClickable(true);
+        GradientDrawable panelBg = new GradientDrawable();
+        panelBg.setColor(Color.parseColor("#4A4A4A"));
+        panelBg.setCornerRadius(dp(16));
+        panelBg.setStroke(dp(1), Color.parseColor("#7A7A7A"));
+        panel.setBackground(panelBg);
+        panel.setPadding(dp(14), dp(14), dp(14), dp(14));
+
+        float scaledDensity = getResources().getDisplayMetrics().scaledDensity;
+        TextView header = new TextView(this);
+        header.setText("操作提示");
+        header.setTextColor(Color.parseColor("#DDDDDD"));
+        header.setTextSize(TypedValue.COMPLEX_UNIT_PX,
+                Math.min(15f * scaledDensity, dp(18)));
+        header.setSingleLine(true);
+        panel.addView(header, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        addHintOptionRow(panel, "启动应用", true);
+        addHintOptionRow(panel, "最小界面", false);
+
+        int overlayWidth = rootFrame.getWidth() > 0
+                ? rootFrame.getWidth() : windowWidth;
+        int menuWidth = Math.min(dp(210),
+                Math.max(dp(120), overlayWidth - rootPad * 2));
+        showMenuOverlay(panel, menuWidth, true);
+    }
+
+    private void addHintOptionRow(LinearLayout parent, String label,
+            final boolean launchOption) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(6), 0, dp(2), 0);
+        row.setClickable(true);
+        GradientDrawable normal = new GradientDrawable();
+        normal.setColor(Color.TRANSPARENT);
+        normal.setCornerRadius(dp(8));
+        GradientDrawable pressed = new GradientDrawable();
+        pressed.setColor(Color.parseColor("#5E5E5E"));
+        pressed.setCornerRadius(dp(8));
+        StateListDrawable rowBg = new StateListDrawable();
+        rowBg.addState(new int[]{android.R.attr.state_pressed}, pressed);
+        rowBg.addState(new int[0], normal);
+        row.setBackground(rowBg);
+
+        float scaledDensity = getResources().getDisplayMetrics().scaledDensity;
+        TextView text = new TextView(this);
+        text.setText(label);
+        text.setTextColor(Color.WHITE);
+        text.setTextSize(TypedValue.COMPLEX_UNIT_PX,
+                Math.min(15f * scaledDensity, dp(18)));
+        text.setSingleLine(true);
+        row.addView(text, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        final CheckBox check = new CheckBox(this);
+        check.setClickable(false);
+        check.setFocusable(false);
+        check.setBackground(null);
+        check.setPadding(0, 0, 0, 0);
+        check.setGravity(Gravity.CENTER);
+        ColorStateList tint = new ColorStateList(
+                new int[][]{
+                        new int[]{android.R.attr.state_checked},
+                        new int[0]
+                },
+                new int[]{
+                        Color.parseColor("#4DD0E1"),
+                        Color.parseColor("#BDBDBD")
+                });
+        check.setButtonTintList(tint);
+        check.setChecked(launchOption
+                ? launchHintEnabled : minimizeHintEnabled);
+        row.addView(check, new LinearLayout.LayoutParams(dp(40), dp(40)));
+
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean checked = !check.isChecked();
+                check.setChecked(checked);
+                if (launchOption) {
+                    launchHintEnabled = checked;
+                } else {
+                    minimizeHintEnabled = checked;
+                }
+                if (settings != null) {
+                    settings.edit()
+                            .putBoolean(PREF_LAUNCH_HINT, launchHintEnabled)
+                            .putBoolean(PREF_MINIMIZE_HINT, minimizeHintEnabled)
+                            .apply();
+                }
+            }
+        });
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44));
+        rowLp.topMargin = dp(6);
+        parent.addView(row, rowLp);
+    }
+
+    private void showMenuOverlay(final View panel, int menuWidth,
+            boolean topRight) {
         View catcher = new View(this);
         catcher.setClickable(true);
         catcher.setOnTouchListener(new View.OnTouchListener() {
@@ -1186,7 +1329,13 @@ public class PickerActivity extends Activity {
         menuCatcher = catcher;
         FrameLayout.LayoutParams panelLp = new FrameLayout.LayoutParams(
                 menuWidth, FrameLayout.LayoutParams.WRAP_CONTENT);
-        panelLp.gravity = Gravity.CENTER;
+        if (topRight) {
+            panelLp.gravity = Gravity.TOP | Gravity.END;
+            panelLp.topMargin = rootPad + dp(44);
+            panelLp.rightMargin = rootPad;
+        } else {
+            panelLp.gravity = Gravity.CENTER;
+        }
         panel.setElevation(dp(8));
         rootFrame.addView(panel, panelLp);
         menuPanel = panel;
@@ -1307,7 +1456,7 @@ public class PickerActivity extends Activity {
                         }
                         setButtonsEnabled(true);
                         if (code == 0) {
-                            if (!start) {
+                            if (!start || launchHintEnabled) {
                                 Toast.makeText(PickerActivity.this,
                                         "已" + action + appName
                                                 + "（用户 " + uid + "）",

@@ -15,6 +15,7 @@
 - 通过角标一键启动指定用户的京东或微信。
 - 通过长按菜单启动/停止指定用户的京东或微信。
 - 在已安装滴滴出行的用户序号左下角显示安装标记。
+- 右上角菜单提供“启动应用”“最小界面”操作提示开关，默认关闭并持久化保存。
 - 弹窗支持最小化到后台并保留状态；退出时彻底结束任务和进程。
 - 适配不同分辨率、屏幕密度和字体缩放，目标真机为小米 10S（MIUI）。
 
@@ -81,7 +82,7 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
 
 从上到下依次为：
 
-1. **标题**：`选择要启用或停用的用户`，居中显示，字号按可用宽度自适应
+1. **标题行**：`选择要启用或停用的用户`，居中显示，字号按可用宽度自适应；右上角为 38dp Canvas 自绘菜单按钮
 2. **图例**：三项统一为 6 个汉字：
    - `用户尚未启用`
    - `已启用未解锁`
@@ -98,7 +99,7 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
 4. **操作按钮行**：`停用`、`启用`、`全停`，单行等宽排列
 5. **底部图标行**：`退出 X`（左）、`最小化 —`（中）、`刷新`（右）
    - 均为 38dp Canvas 自绘按钮
-   - 标题栏不再放按钮
+   - 右上角菜单按钮与底部按钮使用同样的圆角底色和图标风格
    - 刷新按钮仅在刷新时旋转
 
 ## 4. 状态与配色
@@ -187,7 +188,7 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
 - **启动京东/微信**：要求对应应用已安装，且用户状态为 `RUNNING_UNLOCKED`（绿色）。
 - **停止京东/微信**：要求对应应用已安装，且用户已启用（非停止状态）。
 - 执行期间禁用按钮和序号。
-- 操作完成后不退出弹窗；启动成功不显示 Toast，停止成功及失败仍 Toast 提示结果。
+- 操作完成后不退出弹窗；启动成功是否显示 Toast 由右上角菜单“操作提示 → 启动应用”控制（默认关闭），停止成功及失败仍 Toast 提示结果。
 
 ### 5.6 刷新与解锁监听
 
@@ -204,9 +205,25 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
 - Activity、任务、进程、选中状态均保留，可从桌面图标重新打开同一个 `PickerActivity` 实例。
 - 界面打开时若长按菜单仍显示，最小化后恢复仍保留菜单。
 - 最小化前取消长按计时、取消角标按下状态、结束拖动状态。
-- 最小化时不显示 Toast 提示。
+- 最小化成功是否显示 Toast 由右上角菜单“操作提示 → 最小界面”控制（默认关闭）。
 
-### 5.8 退出
+### 5.8 右上角操作提示菜单
+
+- 标题行右上角放置 38dp `MenuButton`（三横线 Canvas 图标）。
+- 点击后在弹窗右上角下方展开菜单，内容：
+  - 标签：`操作提示`
+  - 选项：`启动应用`、`最小界面`
+- 两个选项默认关闭，使用 `SharedPreferences`（`userpicker_settings`）持久化保存。
+- 开启“启动应用”后，角标或长按菜单成功启动微信/京东时显示 Toast `已启动微信/京东（用户 X）`。
+- 开启“最小界面”后，最小化成功时显示 Toast `已最小化，可从桌面图标重新打开`。
+- 菜单打开期间：
+  - 点击选项立即切换勾选状态并保存，菜单保持打开；
+  - 点击其他位置只关闭菜单并消费事件；
+  - 按返回键只关闭菜单；
+  - 点击最小化按钮正常最小化并保留菜单，恢复后菜单仍在。
+- 操作失败的 Toast 不受这两个开关影响。
+
+### 5.9 退出
 
 退出入口：
 
@@ -308,7 +325,8 @@ am force-stop --user <uid> <pkg>
     ├── SquareCheckBox.java
     ├── ExitButton.java
     ├── MinimizeButton.java
-    └── RefreshButton.java
+    ├── RefreshButton.java
+    └── MenuButton.java
 ```
 
 ### 文件职责
@@ -320,6 +338,7 @@ am force-stop --user <uid> <pkg>
 | `ExitButton.java` | Canvas 自绘退出 X 按钮 |
 | `MinimizeButton.java` | Canvas 自绘最小化按钮 |
 | `RefreshButton.java` | Canvas 自绘刷新按钮及旋转动画 |
+| `MenuButton.java` | Canvas 自绘右上角菜单按钮 |
 | `AndroidManifest.xml` | 包名、Activity 配置、主题、图标等 |
 | `build.sh` | 本地 APK 构建脚本 |
 
@@ -328,14 +347,15 @@ am force-stop --user <uid> <pkg>
 ```text
 FrameLayout rootFrame
 ├── LinearLayout content
-│   ├── LinearLayout titleRow
-│   │   └── TextView 标题
+│   ├── FrameLayout titleRow
+│   │   ├── TextView 标题
+│   │   └── MenuButton 右上角菜单
 │   ├── LinearLayout legend（3 项图例）
 │   ├── LinearLayout grid（多行，每行最多 6 个 SquareCheckBox）
 │   ├── LinearLayout buttons（停用 / 启用 / 全停）
 │   └── LinearLayout iconRow（退出 / 最小化 / 刷新）
 ├── View menuCatcher（仅菜单打开时存在，覆盖整个弹窗内容）
-└── LinearLayout menuPanel（仅菜单打开时存在，2×2 四按钮菜单）
+└── LinearLayout menuPanel（仅菜单打开时存在：长按 2×2 菜单或右上角操作提示菜单）
 ```
 
 > 注意：`menuCatcher` 使用 `rootFrame` 的当前实际宽高创建固定尺寸覆盖层，而不是 `MATCH_PARENT`。否则会撑大 `wrap_content` 的 `rootFrame`，导致菜单打开时弹窗高度跳变。
@@ -384,6 +404,7 @@ FrameLayout rootFrame
 10. **最低支持 Android 5.0**：不引入 AndroidX 和第三方库，保持 APK 极小的同时将 `minSdkVersion` 降至 21，并使用 API 21 作为 D8 `--min-api`。
 11. **滴滴仅作为安装状态标记**：某用户安装 `com.sdu.didi.psnger` 时在左下角绘制 `滴` 字角标，与右下角用户号分开；不占用快捷启动热区，也不改变长按菜单。
 12. **角标启动对齐桌面图标**：按 `ACTION_MAIN` + `CATEGORY_LAUNCHER` 解析入口 Activity，并使用 `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED` 显式启动，使目标 Activity 与任务复用行为尽量与点击该用户桌面图标一致。
+13. **右上角操作提示菜单**：与刷新按钮统一为 38dp Canvas 按钮；菜单复用 `rootFrame` 内固定尺寸覆盖层机制，避免 PopupWindow 和弹窗尺寸跳动；选项默认关闭并持久化。
 
 ## 10. 当前验证情况
 
@@ -404,12 +425,15 @@ FrameLayout rootFrame
 - 菜单打开时点击弹窗外部空白只关闭菜单，Activity 保持前台。
 - 返回键先关菜单，再按一次退出。
 - 刷新按钮和手动刷新提示正常。
-- 最小化后进程保留、原 Activity 实例和选中状态保留，最小化时不弹 Toast。
-- 角标/菜单启动应用成功后不弹 Toast。
+- 最小化后进程保留、原 Activity 实例和选中状态保留，默认最小化不弹 Toast。
+- 右上角菜单在 `1080×2340 / 440dpi` 与 `720×1520 / 320dpi` 下显示正常；两个选项默认关闭、可勾选并持久化。
+- 开启“启动应用”后启动成功弹 Toast，关闭后不弹；开启“最小界面”后最小化成功弹 Toast，关闭后不弹。
+- 操作提示菜单打开时支持点击选项不关闭、点击其他位置/返回键只关闭菜单、点击最小化保留菜单。
+- 角标/菜单启动应用成功后默认不弹 Toast。
 - 用户序号格左下角按 `com.sdu.didi.psnger` 安装状态显示 `滴` 标记。
 - 退出后任务栈无 `PickerActivity`，`com.bo.userpicker` 进程不存在。
 - 启用/停用/全停命令、长按菜单启动/停止微信/京东校验正常。
-- 当前所有多开用户为停止状态。
+- 用户 10 当前为 `RUNNING_UNLOCKED`（用于启动验证），其余多开用户为停止状态。
 - `minSdkVersion=21` 构建通过，APK 标识最低支持 Android 5.0。
 - 关闭硬件加速后 PSS 约 38.5 MB（原约 65 MB），界面与核心交互正常。
 
