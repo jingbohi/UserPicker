@@ -1358,11 +1358,26 @@ public class PickerActivity extends Activity {
     }
 
     private void startAppForUser(final SquareCheckBox box, final boolean wechat) {
+        startAppForUser(box, wechat
+                ? SquareCheckBox.BADGE_WECHAT : SquareCheckBox.BADGE_JD);
+    }
+
+    private void startAppForUser(final SquareCheckBox box, final int badgeType) {
         if (closing) {
             return;
         }
-        final String appName = wechat ? "微信" : "京东";
-        boolean installed = wechat ? box.isWechatInstalled() : box.isJdInstalled();
+        final String appName;
+        final boolean installed;
+        if (badgeType == SquareCheckBox.BADGE_WECHAT) {
+            appName = "微信";
+            installed = box.isWechatInstalled();
+        } else if (badgeType == SquareCheckBox.BADGE_DIDI) {
+            appName = "滴滴";
+            installed = box.isDidiInstalled();
+        } else {
+            appName = "京东";
+            installed = box.isJdInstalled();
+        }
         if (!installed) {
             Toast.makeText(this, "该用户未安装" + appName,
                     Toast.LENGTH_SHORT).show();
@@ -1378,7 +1393,7 @@ public class PickerActivity extends Activity {
             return;
         }
         int uid = (Integer) box.getTag();
-        runAppCommand(uid, wechat, true);
+        runAppCommand(uid, badgeType, true);
     }
 
     private void stopAppForUser(final SquareCheckBox box, final boolean wechat) {
@@ -1397,21 +1412,33 @@ public class PickerActivity extends Activity {
             return;
         }
         int uid = (Integer) box.getTag();
-        runAppCommand(uid, wechat, false);
+        runAppCommand(uid, wechat
+                ? SquareCheckBox.BADGE_WECHAT : SquareCheckBox.BADGE_JD, false);
     }
 
-    private void runAppCommand(final int uid, final boolean wechat,
+    private void runAppCommand(final int uid, final int badgeType,
             final boolean start) {
         if (closing) {
             return;
         }
         setButtonsEnabled(false);
-        final String appName = wechat ? "微信" : "京东";
+        final String appName;
+        final String pkg;
+        final String fallback;
+        if (badgeType == SquareCheckBox.BADGE_WECHAT) {
+            appName = "微信";
+            pkg = "com.tencent.mm";
+            fallback = "com.tencent.mm/.ui.LauncherUI";
+        } else if (badgeType == SquareCheckBox.BADGE_DIDI) {
+            appName = "滴滴";
+            pkg = "com.sdu.didi.psnger";
+            fallback = "com.sdu.didi.psnger/com.didi.sdk.app.launch.splash.SplashActivity";
+        } else {
+            appName = "京东";
+            pkg = "com.jingdong.app.mall";
+            fallback = "com.jingdong.app.mall/.MainFrameActivity";
+        }
         final String action = start ? "启动" : "停止";
-        final String pkg = wechat ? "com.tencent.mm" : "com.jingdong.app.mall";
-        final String fallback = wechat
-                ? "com.tencent.mm/.ui.LauncherUI"
-                : "com.jingdong.app.mall/.MainFrameActivity";
         final String shell;
         if (start) {
             shell = "comp=$(/system/bin/cmd package resolve-activity --brief --user "
@@ -1473,9 +1500,7 @@ public class PickerActivity extends Activity {
                         setButtonsEnabled(true);
                         if (code == 0) {
                             if (start) {
-                                markBadgeLaunched(uid, wechat
-                                        ? SquareCheckBox.BADGE_WECHAT
-                                        : SquareCheckBox.BADGE_JD);
+                                markBadgeLaunched(uid, badgeType);
                             }
                             if (!start || launchHintEnabled) {
                                 Toast.makeText(PickerActivity.this,
@@ -1495,24 +1520,7 @@ public class PickerActivity extends Activity {
     }
 
     private void clickDidiForUser(final SquareCheckBox box) {
-        if (closing) {
-            return;
-        }
-        if (!box.isDidiInstalled()) {
-            Toast.makeText(this, "该用户未安装滴滴",
-                    Toast.LENGTH_SHORT).show();
-            return;
-        }
-        int state = box.getUserState();
-        if (state == SquareCheckBox.STATE_STOPPED) {
-            Toast.makeText(this, "请先启用该用户", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (state != SquareCheckBox.STATE_UNLOCKED) {
-            Toast.makeText(this, "请先解锁该用户", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        markBadgeLaunched((Integer) box.getTag(), SquareCheckBox.BADGE_DIDI);
+        startAppForUser(box, SquareCheckBox.BADGE_DIDI);
     }
 
     private void markBadgeLaunched(int uid, int badgeType) {
