@@ -21,10 +21,10 @@ public class SquareCheckBox extends CheckBox {
     public static final int COLOR_LOCKED_STROKE = 0xFFF0C87A;
     public static final int COLOR_UNLOCKED = 0xFF66BB6A;
     public static final int COLOR_UNLOCKED_STROKE = 0xFF81C784;
-    public static final int COLOR_LAUNCHED = 0xFFFF5252;
-    public static final int COLOR_LAUNCHED_PRESSED = 0xFFFF1744;
-    public static final int COLOR_LAUNCHED_BORDER = 0xFF1B1B1B;
-    public static final int COLOR_LAUNCHED_TEXT = 0xFF1B1B1B;
+    public static final int COLOR_LAUNCHED = 0xFFFF6B6B;
+    public static final int COLOR_LAUNCHED_PRESSED = 0xFFFF5252;
+    public static final int COLOR_LAUNCHED_BORDER = 0xFFFFFFFF;
+    public static final int COLOR_LAUNCHED_TEXT = 0xFFFFFFFF;
 
     public static final int BADGE_NONE = 0;
     public static final int BADGE_JD = 1;
