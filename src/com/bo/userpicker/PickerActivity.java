@@ -192,7 +192,7 @@ public class PickerActivity extends Activity {
         titleRow.setPadding(0, dp(2), 0, dp(6));
 
         TextView title = new TextView(this);
-        title.setText("选择要启用或停用的用户");
+        title.setText(getString(R.string.app_name));
         int titleAvail = windowWidth - rootPad * 2 - dp(44) * 2;
         titleTextPx = Math.max(12f * dm.density,
                 Math.min(18f * dm.scaledDensity, titleAvail / 11.6f));
@@ -318,7 +318,7 @@ public class PickerActivity extends Activity {
                                         == badgeType) {
                             badgeTap = true;
                             if (badgeType == SquareCheckBox.BADGE_USER_ID) {
-                                enableUserFromIdBadge(boxes.get(badgeIdx));
+                                toggleUserFromIdBadge(boxes.get(badgeIdx));
                             } else {
                                 clickBadgeForUser(boxes.get(badgeIdx), badgeType);
                             }
@@ -1610,17 +1610,14 @@ public class PickerActivity extends Activity {
         }
     }
 
-    private void enableUserFromIdBadge(final SquareCheckBox box) {
+    private void toggleUserFromIdBadge(final SquareCheckBox box) {
         if (closing) {
             return;
         }
-        if (box.getUserState() != SquareCheckBox.STATE_STOPPED) {
-            Toast.makeText(this, "该用户已启用", Toast.LENGTH_SHORT).show();
-            return;
-        }
+        boolean enable = box.getUserState() == SquareCheckBox.STATE_STOPPED;
         List<Integer> users = new ArrayList<Integer>();
         users.add((Integer) box.getTag());
-        runUsers(users, true, false, true);
+        runUsers(users, enable, false, true);
     }
 
     private void runUsers(final List<Integer> users, final boolean enable,
