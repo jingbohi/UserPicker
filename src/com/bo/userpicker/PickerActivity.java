@@ -57,6 +57,7 @@ public class PickerActivity extends Activity {
     private final List<Integer> userIds = new ArrayList<Integer>();
     private final Set<Integer> launchedJdUsers = new HashSet<Integer>();
     private final Set<Integer> launchedWechatUsers = new HashSet<Integer>();
+    private final Set<Integer> launchedDidiUsers = new HashSet<Integer>();
     private LinearLayout grid;
     private Button okButton;
     private Button stopButton;
@@ -313,8 +314,12 @@ public class PickerActivity extends Activity {
                                 && badgeAt(badgeIdx, event.getX(), event.getY())
                                         == badgeType) {
                             badgeTap = true;
-                            startAppForUser(boxes.get(badgeIdx),
-                                    badgeType == SquareCheckBox.BADGE_WECHAT);
+                            if (badgeType == SquareCheckBox.BADGE_DIDI) {
+                                clickDidiForUser(boxes.get(badgeIdx));
+                            } else {
+                                startAppForUser(boxes.get(badgeIdx),
+                                        badgeType == SquareCheckBox.BADGE_WECHAT);
+                            }
                         }
                         if (!badgeTap && badgeIdx < 0 && touchDownIndex >= 0
                                 && !longPressTriggered && !draggingBoxes
@@ -638,7 +643,8 @@ public class PickerActivity extends Activity {
                 cb.setFocusable(false);
                 cb.setEnabled(enabled);
                 cb.setLaunchedFlags(launchedJdUsers.contains(userId),
-                        launchedWechatUsers.contains(userId));
+                        launchedWechatUsers.contains(userId),
+                        launchedDidiUsers.contains(userId));
                 line.addView(cb, new LinearLayout.LayoutParams(cellWidth, cellHeight));
                 boxes.add(cb);
             }
@@ -784,7 +790,8 @@ public class PickerActivity extends Activity {
                                         Boolean.TRUE.equals(snap.didiInstalled.get(uid)));
                                 box.setLaunchedFlags(
                                         launchedJdUsers.contains(uid),
-                                        launchedWechatUsers.contains(uid));
+                                        launchedWechatUsers.contains(uid),
+                                        launchedDidiUsers.contains(uid));
                             }
                             if (clearSelectionOnRefresh) {
                                 pendingRefreshAttempts++;
@@ -1466,7 +1473,9 @@ public class PickerActivity extends Activity {
                         setButtonsEnabled(true);
                         if (code == 0) {
                             if (start) {
-                                markAppLaunched(uid, wechat);
+                                markBadgeLaunched(uid, wechat
+                                        ? SquareCheckBox.BADGE_WECHAT
+                                        : SquareCheckBox.BADGE_JD);
                             }
                             if (!start || launchHintEnabled) {
                                 Toast.makeText(PickerActivity.this,
@@ -1485,9 +1494,32 @@ public class PickerActivity extends Activity {
         }).start();
     }
 
-    private void markAppLaunched(int uid, boolean wechat) {
-        if (wechat) {
+    private void clickDidiForUser(final SquareCheckBox box) {
+        if (closing) {
+            return;
+        }
+        if (!box.isDidiInstalled()) {
+            Toast.makeText(this, "该用户未安装滴滴",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int state = box.getUserState();
+        if (state == SquareCheckBox.STATE_STOPPED) {
+            Toast.makeText(this, "请先启用该用户", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (state != SquareCheckBox.STATE_UNLOCKED) {
+            Toast.makeText(this, "请先解锁该用户", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        markBadgeLaunched((Integer) box.getTag(), SquareCheckBox.BADGE_DIDI);
+    }
+
+    private void markBadgeLaunched(int uid, int badgeType) {
+        if (badgeType == SquareCheckBox.BADGE_WECHAT) {
             launchedWechatUsers.add(uid);
+        } else if (badgeType == SquareCheckBox.BADGE_DIDI) {
+            launchedDidiUsers.add(uid);
         } else {
             launchedJdUsers.add(uid);
         }
@@ -1495,7 +1527,8 @@ public class PickerActivity extends Activity {
             if (i < userIds.size() && userIds.get(i) == uid) {
                 boxes.get(i).setLaunchedFlags(
                         launchedJdUsers.contains(uid),
-                        launchedWechatUsers.contains(uid));
+                        launchedWechatUsers.contains(uid),
+                        launchedDidiUsers.contains(uid));
             }
         }
     }

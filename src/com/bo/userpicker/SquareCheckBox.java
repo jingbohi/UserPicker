@@ -22,11 +22,14 @@ public class SquareCheckBox extends CheckBox {
     public static final int COLOR_UNLOCKED = 0xFF66BB6A;
     public static final int COLOR_UNLOCKED_STROKE = 0xFF81C784;
     public static final int COLOR_LAUNCHED = 0xFFFF5252;
-    public static final int COLOR_LAUNCHED_OUTLINE = 0xFF1B1B1B;
+    public static final int COLOR_LAUNCHED_PRESSED = 0xFFFF1744;
+    public static final int COLOR_LAUNCHED_BORDER = 0xFF1B1B1B;
+    public static final int COLOR_LAUNCHED_TEXT = 0xFF1B1B1B;
 
     public static final int BADGE_NONE = 0;
     public static final int BADGE_JD = 1;
     public static final int BADGE_WECHAT = 2;
+    public static final int BADGE_DIDI = 3;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
@@ -43,6 +46,7 @@ public class SquareCheckBox extends CheckBox {
     private boolean didiInstalled;
     private boolean jdLaunched;
     private boolean wechatLaunched;
+    private boolean didiLaunched;
     private int pressedBadge = BADGE_NONE;
 
     public SquareCheckBox(Context context) {
@@ -106,10 +110,12 @@ public class SquareCheckBox extends CheckBox {
         return didiInstalled;
     }
 
-    public void setLaunchedFlags(boolean jd, boolean wechat) {
-        if (jdLaunched != jd || wechatLaunched != wechat) {
+    public void setLaunchedFlags(boolean jd, boolean wechat, boolean didi) {
+        if (jdLaunched != jd || wechatLaunched != wechat
+                || didiLaunched != didi) {
             jdLaunched = jd;
             wechatLaunched = wechat;
+            didiLaunched = didi;
             invalidate();
         }
     }
@@ -120,6 +126,10 @@ public class SquareCheckBox extends CheckBox {
 
     public boolean isWechatLaunched() {
         return wechatLaunched;
+    }
+
+    public boolean isDidiLaunched() {
+        return didiLaunched;
     }
 
     public void setPressedBadge(int badge) {
@@ -148,6 +158,10 @@ public class SquareCheckBox extends CheckBox {
                 return BADGE_WECHAT;
             }
         }
+        if (didiInstalled && x >= 0f && x <= hitW
+                && y >= h - hitH && y <= h) {
+            return BADGE_DIDI;
+        }
         return BADGE_NONE;
     }
 
@@ -159,16 +173,36 @@ public class SquareCheckBox extends CheckBox {
         Paint.FontMetrics cm = paint.getFontMetrics();
         float baseline = fromBottom
                 ? anchorY - cm.descent : anchorY - cm.ascent;
+        float width = paint.measureText(text);
+        float padX = 2.2f * density;
+        float padY = 1.2f * density;
+        float left = align == Paint.Align.LEFT
+                ? anchorX - padX : anchorX - width - padX;
+        float right = align == Paint.Align.LEFT
+                ? anchorX + width + padX : anchorX + padX;
+        if (launched) {
+            float bgTop = baseline + cm.ascent - padY;
+            float bgBottom = baseline + cm.descent + padY;
+            float radius = 2.6f * density;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(pressed ? COLOR_LAUNCHED_PRESSED : COLOR_LAUNCHED);
+            canvas.drawRoundRect(left, bgTop, right, bgBottom,
+                    radius, radius, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.2f * density);
+            paint.setColor(COLOR_LAUNCHED_BORDER);
+            canvas.drawRoundRect(left, bgTop, right, bgBottom,
+                    radius, radius, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(COLOR_LAUNCHED_TEXT);
+            canvas.drawText(text, anchorX, baseline, paint);
+            return;
+        }
         int r = Color.red(color);
         int g = Color.green(color);
         int b = Color.blue(color);
         if (pressed) {
-            float width = paint.measureText(text);
             float pad = 2.2f * density;
-            float left = align == Paint.Align.LEFT
-                    ? anchorX - pad : anchorX - width - pad;
-            float right = align == Paint.Align.LEFT
-                    ? anchorX + width + pad : anchorX + pad;
             float bgTop = baseline + cm.ascent - pad;
             float bgBottom = baseline + cm.descent + pad;
             paint.setStyle(Paint.Style.FILL);
@@ -176,18 +210,8 @@ public class SquareCheckBox extends CheckBox {
             canvas.drawRoundRect(left, bgTop, right, bgBottom,
                     pad, pad, paint);
         }
-        if (launched) {
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeJoin(Paint.Join.ROUND);
-            paint.setStrokeWidth(2.4f * density);
-            paint.setColor(COLOR_LAUNCHED_OUTLINE);
-            canvas.drawText(text, anchorX, baseline, paint);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Color.argb(pressed ? 255 : 240, r, g, b));
-        } else {
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Color.argb(pressed ? 255 : 210, r, g, b));
-        }
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Color.argb(pressed ? 255 : 210, r, g, b));
         canvas.drawText(text, anchorX, baseline, paint);
     }
 
@@ -257,22 +281,21 @@ public class SquareCheckBox extends CheckBox {
         float cornerSize = Math.min(10.0f * scaledDensity, size * 0.22f);
         if (jdInstalled) {
             drawCornerBadge(canvas, "京", rect.left + cornerPad,
-                    rect.top + cornerPad, cornerSize,
-                    jdLaunched ? COLOR_LAUNCHED : textColor,
+                    rect.top + cornerPad, cornerSize, textColor,
                     pressedBadge == BADGE_JD, Paint.Align.LEFT, false,
                     jdLaunched);
         }
         if (wechatInstalled) {
             drawCornerBadge(canvas, "微", rect.right - cornerPad,
-                    rect.top + cornerPad, cornerSize,
-                    wechatLaunched ? COLOR_LAUNCHED : textColor,
+                    rect.top + cornerPad, cornerSize, textColor,
                     pressedBadge == BADGE_WECHAT, Paint.Align.RIGHT, false,
                     wechatLaunched);
         }
         if (didiInstalled) {
             drawCornerBadge(canvas, "滴", rect.left + cornerPad,
                     rect.bottom - cornerPad, cornerSize, textColor,
-                    false, Paint.Align.LEFT, true, false);
+                    pressedBadge == BADGE_DIDI, Paint.Align.LEFT, true,
+                    didiLaunched);
         }
         paint.setColor(Color.argb(210, Color.red(textColor),
                 Color.green(textColor), Color.blue(textColor)));
