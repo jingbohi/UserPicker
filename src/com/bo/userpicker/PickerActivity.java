@@ -96,6 +96,7 @@ public class PickerActivity extends Activity {
     private boolean refreshNotifyPending;
     private boolean stateErrorShown;
     private boolean clearSelectionOnRefresh;
+    private boolean keepSelectionOnRefresh;
     private boolean pendingEnable;
     private boolean closing;
     private boolean finishSent;
@@ -316,7 +317,11 @@ public class PickerActivity extends Activity {
                                 && badgeAt(badgeIdx, event.getX(), event.getY())
                                         == badgeType) {
                             badgeTap = true;
-                            clickBadgeForUser(boxes.get(badgeIdx), badgeType);
+                            if (badgeType == SquareCheckBox.BADGE_USER_ID) {
+                                enableUserFromIdBadge(boxes.get(badgeIdx));
+                            } else {
+                                clickBadgeForUser(boxes.get(badgeIdx), badgeType);
+                            }
                         }
                         if (!badgeTap && badgeIdx < 0 && touchDownIndex >= 0
                                 && !longPressTriggered && !draggingBoxes
@@ -838,11 +843,14 @@ public class PickerActivity extends Activity {
                                     }
                                 }
                                 if (targetsReady || pendingRefreshAttempts >= 4) {
-                                    for (CheckBox cb : boxes) {
-                                        cb.setChecked(false);
+                                    if (!keepSelectionOnRefresh) {
+                                        for (CheckBox cb : boxes) {
+                                            cb.setChecked(false);
+                                        }
+                                        dragState = false;
+                                        lastDragIndex = -1;
                                     }
-                                    dragState = false;
-                                    lastDragIndex = -1;
+                                    keepSelectionOnRefresh = false;
                                     clearSelectionOnRefresh = false;
                                     pendingActionUsers.clear();
                                     setButtonsEnabled(true);
@@ -857,6 +865,7 @@ public class PickerActivity extends Activity {
                         } else if (!stateErrorShown || notifyUser) {
                             stateErrorShown = true;
                             if (clearSelectionOnRefresh) {
+                                keepSelectionOnRefresh = false;
                                 clearSelectionOnRefresh = false;
                                 pendingActionUsers.clear();
                                 setButtonsEnabled(true);
@@ -1601,8 +1610,26 @@ public class PickerActivity extends Activity {
         }
     }
 
+    private void enableUserFromIdBadge(final SquareCheckBox box) {
+        if (closing) {
+            return;
+        }
+        if (box.getUserState() != SquareCheckBox.STATE_STOPPED) {
+            Toast.makeText(this, "该用户已启用", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        List<Integer> users = new ArrayList<Integer>();
+        users.add((Integer) box.getTag());
+        runUsers(users, true, false, true);
+    }
+
     private void runUsers(final List<Integer> users, final boolean enable,
             final boolean stopAll) {
+        runUsers(users, enable, stopAll, false);
+    }
+
+    private void runUsers(final List<Integer> users, final boolean enable,
+            final boolean stopAll, final boolean preserveSelection) {
         setButtonsEnabled(false);
 
         final StringBuilder shell = new StringBuilder();
@@ -1686,12 +1713,14 @@ public class PickerActivity extends Activity {
                                 Toast.LENGTH_SHORT).show();
                         if (code == 0) {
                             clearSelectionOnRefresh = true;
+                            keepSelectionOnRefresh = preserveSelection;
                             pendingEnable = enable;
                             pendingRefreshAttempts = 0;
                             pendingActionUsers.clear();
                             pendingActionUsers.addAll(users);
                             scheduleRefresh(200L, 700L, 1400L, 2200L);
                         } else {
+                            keepSelectionOnRefresh = false;
                             setButtonsEnabled(true);
                         }
                     }

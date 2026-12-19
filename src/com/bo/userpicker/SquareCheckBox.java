@@ -30,6 +30,7 @@ public class SquareCheckBox extends CheckBox {
     public static final int BADGE_JD = 1;
     public static final int BADGE_WECHAT = 2;
     public static final int BADGE_DIDI = 3;
+    public static final int BADGE_USER_ID = 4;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
@@ -158,9 +159,13 @@ public class SquareCheckBox extends CheckBox {
                 return BADGE_WECHAT;
             }
         }
-        if (didiInstalled && x >= 0f && x <= hitW
-                && y >= h - hitH && y <= h) {
-            return BADGE_DIDI;
+        if (y >= h - hitH && y <= h) {
+            if (didiInstalled && x >= 0f && x <= hitW) {
+                return BADGE_DIDI;
+            }
+            if (userId >= 0 && x >= w - hitW && x <= w) {
+                return BADGE_USER_ID;
+            }
         }
         return BADGE_NONE;
     }
@@ -297,16 +302,33 @@ public class SquareCheckBox extends CheckBox {
                     pressedBadge == BADGE_DIDI, Paint.Align.LEFT, true,
                     didiLaunched);
         }
-        paint.setColor(Color.argb(210, Color.red(textColor),
-                Color.green(textColor), Color.blue(textColor)));
-
+        int tr = Color.red(textColor);
+        int tg = Color.green(textColor);
+        int tb = Color.blue(textColor);
         if (userId >= 0) {
             paint.setTextSize(smallTextSize);
             paint.setTextAlign(Paint.Align.RIGHT);
             Paint.FontMetrics sm = paint.getFontMetrics();
             float idPad = Math.min(4.5f * density, size * 0.085f);
             float idBaseline = rect.bottom - idPad - sm.descent;
-            canvas.drawText(String.valueOf(userId), rect.right - idPad, idBaseline, paint);
+            String idText = String.valueOf(userId);
+            float idRight = rect.right - idPad;
+            if (pressedBadge == BADGE_USER_ID) {
+                float textWidth = paint.measureText(idText);
+                float padX = 2.2f * density;
+                float padY = 1.2f * density;
+                float bgLeft = idRight - textWidth - padX;
+                float bgRight = idRight + padX;
+                float bgTop = idBaseline + sm.ascent - padY;
+                float bgBottom = idBaseline + sm.descent + padY;
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Color.argb(70, tr, tg, tb));
+                canvas.drawRoundRect(bgLeft, bgTop, bgRight, bgBottom,
+                        padY, padY, paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.argb(210, tr, tg, tb));
+            canvas.drawText(idText, idRight, idBaseline, paint);
         }
     }
 }
