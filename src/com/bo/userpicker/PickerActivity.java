@@ -1307,9 +1307,12 @@ public class PickerActivity extends Activity {
                         }
                         setButtonsEnabled(true);
                         if (code == 0) {
-                            Toast.makeText(PickerActivity.this,
-                                    "已" + action + appName + "（用户 " + uid + "）",
-                                    Toast.LENGTH_SHORT).show();
+                            if (!start) {
+                                Toast.makeText(PickerActivity.this,
+                                        "已" + action + appName
+                                                + "（用户 " + uid + "）",
+                                        Toast.LENGTH_SHORT).show();
+                            }
                         } else {
                             Toast.makeText(PickerActivity.this,
                                     action + appName + "失败，请检查 Root 授权",

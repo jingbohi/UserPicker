@@ -187,7 +187,7 @@ adb -s emulator-5554 shell am start -n com.bo.userpicker/.PickerActivity
 - **启动京东/微信**：要求对应应用已安装，且用户状态为 `RUNNING_UNLOCKED`（绿色）。
 - **停止京东/微信**：要求对应应用已安装，且用户已启用（非停止状态）。
 - 执行期间禁用按钮和序号。
-- 操作完成后不退出弹窗，仅 Toast 提示结果。
+- 操作完成后不退出弹窗；启动成功不显示 Toast，停止成功及失败仍 Toast 提示结果。
 
 ### 5.6 刷新与解锁监听
 
@@ -405,6 +405,7 @@ FrameLayout rootFrame
 - 返回键先关菜单，再按一次退出。
 - 刷新按钮和手动刷新提示正常。
 - 最小化后进程保留、原 Activity 实例和选中状态保留，最小化时不弹 Toast。
+- 角标/菜单启动应用成功后不弹 Toast。
 - 用户序号格左下角按 `com.sdu.didi.psnger` 安装状态显示 `滴` 标记。
 - 退出后任务栈无 `PickerActivity`，`com.bo.userpicker` 进程不存在。
 - 启用/停用/全停命令、长按菜单启动/停止微信/京东校验正常。
