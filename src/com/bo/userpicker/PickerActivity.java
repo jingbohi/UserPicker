@@ -1250,11 +1250,14 @@ public class PickerActivity extends Activity {
         final String shell;
         if (start) {
             shell = "comp=$(/system/bin/cmd package resolve-activity --brief --user "
-                    + uid + " " + pkg
+                    + uid + " -a android.intent.action.MAIN"
+                    + " -c android.intent.category.LAUNCHER " + pkg
                     + " 2>/dev/null | /system/bin/tail -n 1); "
                     + "case \"$comp\" in */*) ;; *) comp=" + fallback + ";; esac; "
                     + "/system/bin/am start --user " + uid
-                    + " -n \"$comp\" >/dev/null 2>&1";
+                    + " -a android.intent.action.MAIN"
+                    + " -c android.intent.category.LAUNCHER"
+                    + " -f 0x10200000 -n \"$comp\" >/dev/null 2>&1";
         } else {
             shell = "/system/bin/am force-stop --user " + uid + " " + pkg
                     + " >/dev/null 2>&1";

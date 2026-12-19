@@ -267,13 +267,19 @@ am stop-user -w -f <userId>
 京东包名：`com.jingdong.app.mall`  
 滴滴包名：`com.sdu.didi.psnger`（仅读取安装状态并显示左下角标记，不提供启动/停止）
 
-启动前动态解析入口 Activity：
+启动前按桌面 Launcher 语义解析入口 Activity，并按点击桌面图标的方式启动：
 
 ```bash
-comp=$(/system/bin/cmd package resolve-activity --brief --user <uid> <pkg> 2>/dev/null | /system/bin/tail -n 1)
+comp=$(/system/bin/cmd package resolve-activity --brief --user <uid> \
+  -a android.intent.action.MAIN -c android.intent.category.LAUNCHER <pkg> \
+  2>/dev/null | /system/bin/tail -n 1)
 case "$comp" in */*) ;; *) comp=<fallback>;; esac
-/system/bin/am start --user <uid> -n "$comp" >/dev/null 2>&1
+/system/bin/am start --user <uid> \
+  -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
+  -f 0x10200000 -n "$comp" >/dev/null 2>&1
 ```
+
+其中 `0x10200000` 为 `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED`，用于与桌面图标启动保持一致的入口 Activity 和任务复用行为。
 
 回退入口：
 
@@ -377,6 +383,7 @@ FrameLayout rootFrame
 9. **关闭硬件加速以降低内存**：自绘界面较简单，软件绘制足以满足交互与短动画；同时避免 EGL/GL 图形缓冲区开销。模拟器 Android 10 实测 PSS 约 38.5 MB（优化前约 65 MB）。
 10. **最低支持 Android 5.0**：不引入 AndroidX 和第三方库，保持 APK 极小的同时将 `minSdkVersion` 降至 21，并使用 API 21 作为 D8 `--min-api`。
 11. **滴滴仅作为安装状态标记**：某用户安装 `com.sdu.didi.psnger` 时在左下角绘制 `滴` 字角标，与右下角用户号分开；不占用快捷启动热区，也不改变长按菜单。
+12. **角标启动对齐桌面图标**：按 `ACTION_MAIN` + `CATEGORY_LAUNCHER` 解析入口 Activity，并使用 `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED` 显式启动，使目标 Activity 与任务复用行为尽量与点击该用户桌面图标一致。
 
 ## 10. 当前验证情况
 
@@ -392,6 +399,7 @@ FrameLayout rootFrame
   - 长按角标打开菜单而非误启动
 - 长按菜单在角标和格子中心均可打开。
 - 菜单打开时点击最小化保留菜单；恢复前台后菜单仍在。
+- 角标启动微信/京东使用 `ACTION_MAIN + CATEGORY_LAUNCHER` 与 `0x10200000` 标志；在用户 10（`RUNNING_UNLOCKED`）实测成功启动微信 `LauncherUI`、京东 `MainFrameActivity`，并复用已有任务。
 - 菜单打开时点击 X、刷新、停用/启用/全停、其他序号只关闭菜单，不触发下层操作。
 - 菜单打开时点击弹窗外部空白只关闭菜单，Activity 保持前台。
 - 返回键先关菜单，再按一次退出。
@@ -407,5 +415,5 @@ FrameLayout rootFrame
 尚未完整验证：
 
 - Android 5.0 / 5.1 真机或模拟器上的 Root 命令兼容性（`am start-user` / `am stop-user`、`dumpsys user` / `dumpsys package` 输出格式）。
-- 非 0 用户处于 `RUNNING_UNLOCKED` 绿色状态时，在界面中点击角标/菜单成功启动应用并切到目标用户应用的完整链路（模拟器上多开用户启用后通常为 `RUNNING_LOCKED`；启动命令逻辑本身已复用并单独测试）。
 - 小米 10S 真机上的 MIUI 后台策略、从桌面图标恢复任务、Root 授权和角标点击手感。
+- 用户 10 的微信/京东启动、Activity 入口和任务复用已通过 `am start` 日志与 `dumpsys activity` 验证；尚未与 MIUI 桌面真实点击的动画和 MIUI 专有启动行为逐帧对比。
