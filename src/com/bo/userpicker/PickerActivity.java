@@ -515,8 +515,19 @@ public class PickerActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // Badge state may have changed while the activity was minimized
+        // (the launch command completes in the background), so force a
+        // redraw on return instead of relying on setLaunchedFlags() to
+        // notice a change.
+        invalidateBadgeViews();
         refreshUserStates(false);
         scheduleRefresh(700L);
+    }
+
+    private void invalidateBadgeViews() {
+        for (int i = 0; i < boxes.size(); i++) {
+            boxes.get(i).invalidate();
+        }
     }
 
     @Override
